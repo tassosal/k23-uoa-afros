@@ -2,6 +2,7 @@
 
 #include <table.h>
 #include <plan.h>
+#include "../include/robin_hood_hash.h"
 
 void sort(std::vector<std::vector<Data>>& table) {
     std::sort(table.begin(), table.end());
@@ -368,4 +369,90 @@ TEST_CASE("3-way join", "[join]") {
     };
     sort(result_table.table());
     REQUIRE(result_table.table() == ground_truth);
+}
+
+//////////////////////////// MY UNIT-TESTS ///////////////////////////////
+
+// Robin Hood Unit-Tests
+
+// Test basic insertion and retrieval with integer keys, forcing hash collisions
+TEST_CASE("Insert and lookup integers", "[robinhood]") {
+    RobinHoodHashTable<int> table(8); // small capacity to force wrap-around
+
+    // Inserts multiple values with the same key (5) to force collisions
+    table.insert(5, 100);
+    table.insert(5, 101);
+    table.insert(13, 200); // 13 % 8 == 5 -> collision
+    table.insert(21, 300); // 21 % 8 == 5 -> another collision
+
+    // Lookup 5 should return both inserted values in the correct order
+    auto* res = table.lookup(5);
+    REQUIRE(res != nullptr);
+    REQUIRE(res->size() == 2);
+    REQUIRE((*res)[0] == 100);
+    REQUIRE((*res)[1] == 101);
+
+    // Lookup 13 and 21 should return their values correctly despite collisions
+    auto* res2 = table.lookup(13);
+    REQUIRE(res2 != nullptr);
+    REQUIRE(res2->size() == 1);
+    REQUIRE((*res2)[0] == 200);
+
+    auto* res3 = table.lookup(21);
+    REQUIRE(res3 != nullptr);
+    REQUIRE(res3->size() == 1);
+    REQUIRE((*res3)[0] == 300);
+
+    // Lookup 99 returns nullptr, which tests missing key behavior.
+    auto* missing = table.lookup(99);
+    REQUIRE(missing == nullptr);
+}
+
+// Test behavior of an empty hash table
+TEST_CASE("Empty lookup", "[robinhood]") {
+    RobinHoodHashTable<int> table;
+    auto* res = table.lookup(42);
+    REQUIRE(res == nullptr);
+}
+
+// Test hash table functionality with non-integer keys, like std::string
+TEST_CASE("String keys", "[robinhood]") {
+    RobinHoodHashTable<std::string> table(16);
+    // Insert "Alice" twice with different values, tests multi-value insertion
+    table.insert("Alice", 1);
+    table.insert("Bob", 2);
+    table.insert("Alice", 3);
+
+    // Check that lookup "Alice" returns both values in correct order.
+    auto* res = table.lookup("Alice");
+    REQUIRE(res != nullptr);
+    REQUIRE(res->size() == 2);
+    REQUIRE((*res)[0] == 1);
+    REQUIRE((*res)[1] == 3);
+
+    // Check that Lookup "Bob" returns its value
+    auto* res2 = table.lookup("Bob");
+    REQUIRE(res2 != nullptr);
+    REQUIRE(res2->size() == 1);
+    REQUIRE((*res2)[0] == 2);
+
+    // Lookup "Charlie" returns nullptr, means key does not exist
+    auto* res3 = table.lookup("Charlie");
+    REQUIRE(res3 == nullptr);
+}
+
+// Test the table’s handling of wrap-around in hash buckets
+TEST_CASE("Wraparound behavior", "[robinhood]") {
+    RobinHoodHashTable<int> table(4); // intentionally small
+
+    // All these keys hash to same bucket, as hash is defined like: key % capacity. It's a wrap-around test
+    table.insert(0, 10);
+    table.insert(4, 20);
+    table.insert(8, 30);
+    table.insert(12, 40);
+
+    auto* res = table.lookup(12);
+    REQUIRE(res != nullptr);
+    REQUIRE(!res->empty());
+    REQUIRE((*res)[0] == 40);
 }
