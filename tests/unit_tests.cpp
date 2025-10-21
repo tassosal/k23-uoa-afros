@@ -456,3 +456,133 @@ TEST_CASE("Wraparound behavior", "[robinhood]") {
     REQUIRE(!res->empty());
     REQUIRE((*res)[0] == 40);
 }
+
+// Test inserting zero and negative integer keys
+TEST_CASE("Zero and negative keys", "[robinhood]") {
+    RobinHoodHashTable<int> table(8);
+    table.insert(0, 123);
+    table.insert(-8, 456);  // -8 % 8 == 0 -> collision with 0
+    table.insert(-1, 789);  // unique bucket
+
+    auto* res0 = table.lookup(0);
+    REQUIRE(res0 != nullptr);
+    REQUIRE((*res0)[0] == 123);
+
+    auto* resNeg8 = table.lookup(-8);
+    REQUIRE(resNeg8 != nullptr);
+    REQUIRE((*resNeg8)[0] == 456);
+
+    auto* resNeg1 = table.lookup(-1);
+    REQUIRE(resNeg1 != nullptr);
+    REQUIRE((*resNeg1)[0] == 789);
+
+    auto* missing = table.lookup(999);
+    REQUIRE(missing == nullptr);
+}
+
+// Comment out to check after implementing rehash
+
+// // Test inserting a large number of keys to force multiple swaps and wraparounds
+// TEST_CASE("Insert 50 colliding keys into table of size 16", "[robinhood]") {
+//     RobinHoodHashTable<int> table(16);
+
+//     // Insert 50 keys that all collide to bucket 0 initially (key % 16 == 0)
+//     for (int i = 0; i < 50; ++i) {
+//         table.insert(i * 16, i);
+//     }
+
+//     // Check some of the inserted keys
+//     for (int i = 0; i < 50; ++i) {
+//         auto* res = table.lookup(i * 16);
+//         if (res != nullptr) {
+//             // Print for debugging
+//             INFO("Key " << i * 16 << " found with " << res->size() << " values.");
+//         } else {
+//             INFO("Key " << i * 16 << " not found!");
+//         }
+//     }
+
+//     // Check first inserted key must be present
+//     auto* first = table.lookup(0);
+//     REQUIRE(first != nullptr);
+//     REQUIRE((*first)[0] == 0);
+
+//     // Check last inserted key
+//     auto* last = table.lookup(49 * 16);
+    
+//     // This depends on whether your table resizes or not
+//     if (last != nullptr) {
+//         INFO("Last key stored successfully");
+//     } else {
+//         INFO("Last key could not be inserted (table full)");
+//     }
+// }
+
+// Test overwriting an existing key with multiple values
+TEST_CASE("Multi-value insertion order", "[robinhood]") {
+    RobinHoodHashTable<int> table(8);
+    table.insert(7, 1);
+    table.insert(7, 2);
+    table.insert(7, 3);
+
+    auto* res = table.lookup(7);
+    REQUIRE(res != nullptr);
+    REQUIRE(res->size() == 3);
+    REQUIRE((*res)[0] == 1);
+    REQUIRE((*res)[1] == 2);
+    REQUIRE((*res)[2] == 3);
+}
+
+// Test using string keys with collisions due to small capacity
+TEST_CASE("String collisions", "[robinhood]") {
+    RobinHoodHashTable<std::string> table(4); // small to force collisions
+    table.insert("key1", 10);
+    table.insert("key5", 20); // assume key1 and key5 collide
+    table.insert("key9", 30);
+
+    auto* res1 = table.lookup("key1");
+    REQUIRE(res1 != nullptr);
+    REQUIRE((*res1)[0] == 10);
+
+    auto* res5 = table.lookup("key5");
+    REQUIRE(res5 != nullptr);
+    REQUIRE((*res5)[0] == 20);
+
+    auto* missing = table.lookup("keyX");
+    REQUIRE(missing == nullptr);
+}
+
+// Test default capacity constructor
+TEST_CASE("Default capacity insertions", "[robinhood]") {
+    RobinHoodHashTable<int> table;
+    for (int i = 0; i < 32; ++i) {
+        table.insert(i, i * 10);
+    }
+
+    for (int i = 0; i < 32; ++i) {
+        auto* res = table.lookup(i);
+        REQUIRE(res != nullptr);
+        REQUIRE((*res)[0] == i * 10);
+    }
+}
+
+// Test behavior when multiple keys hash to the same bucket and are looked up in order
+TEST_CASE("Sequential collisions", "[robinhood]") {
+    RobinHoodHashTable<int> table(4);
+    table.insert(1, 100);
+    table.insert(5, 200); // 1 % 4 == 5 % 4
+    table.insert(9, 300); // 9 % 4 == 1 % 4
+
+    auto* res1 = table.lookup(1);
+    REQUIRE(res1 != nullptr);
+    REQUIRE((*res1)[0] == 100);
+
+    auto* res5 = table.lookup(5);
+    REQUIRE(res5 != nullptr);
+    REQUIRE((*res5)[0] == 200);
+
+    auto* res9 = table.lookup(9);
+    REQUIRE(res9 != nullptr);
+    REQUIRE((*res9)[0] == 300);
+}
+
