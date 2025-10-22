@@ -482,41 +482,41 @@ TEST_CASE("Zero and negative keys", "[robinhood]") {
 
 // Comment out to check after implementing rehash
 
-// // Test inserting a large number of keys to force multiple swaps and wraparounds
-// TEST_CASE("Insert 50 colliding keys into table of size 16", "[robinhood]") {
-//     RobinHoodHashTable<int> table(16);
+// Test inserting a large number of keys to force multiple swaps and wraparounds (REHASHING UNIT-TEST)
+TEST_CASE("Insert 50 colliding keys into table of size 16", "[robinhood]") {
+    RobinHoodHashTable<int> table(16);
 
-//     // Insert 50 keys that all collide to bucket 0 initially (key % 16 == 0)
-//     for (int i = 0; i < 50; ++i) {
-//         table.insert(i * 16, i);
-//     }
+    // Insert 50 keys that all collide to bucket 0 initially (key % 16 == 0)
+    for (int i = 0; i < 50; ++i) {
+        table.insert(i * 16, i);
+    }
 
-//     // Check some of the inserted keys
-//     for (int i = 0; i < 50; ++i) {
-//         auto* res = table.lookup(i * 16);
-//         if (res != nullptr) {
-//             // Print for debugging
-//             INFO("Key " << i * 16 << " found with " << res->size() << " values.");
-//         } else {
-//             INFO("Key " << i * 16 << " not found!");
-//         }
-//     }
+    // Check some of the inserted keys
+    for (int i = 0; i < 50; ++i) {
+        auto* res = table.lookup(i * 16);
+        if (res != nullptr) {
+            // Print for debugging
+            INFO("Key " << i * 16 << " found with " << res->size() << " values.");
+        } else {
+            INFO("Key " << i * 16 << " not found!");
+        }
+    }
 
-//     // Check first inserted key must be present
-//     auto* first = table.lookup(0);
-//     REQUIRE(first != nullptr);
-//     REQUIRE((*first)[0] == 0);
+    // Check first inserted key must be present
+    auto* first = table.lookup(0);
+    REQUIRE(first != nullptr);
+    REQUIRE((*first)[0] == 0);
 
-//     // Check last inserted key
-//     auto* last = table.lookup(49 * 16);
+    // Check last inserted key
+    auto* last = table.lookup(49 * 16);
     
-//     // This depends on whether your table resizes or not
-//     if (last != nullptr) {
-//         INFO("Last key stored successfully");
-//     } else {
-//         INFO("Last key could not be inserted (table full)");
-//     }
-// }
+    // This depends on whether your table resizes or not
+    if (last != nullptr) {
+        INFO("Last key stored successfully");
+    } else {
+        INFO("Last key could not be inserted (table full)");
+    }
+}
 
 // Test overwriting an existing key with multiple values
 TEST_CASE("Multi-value insertion order", "[robinhood]") {
