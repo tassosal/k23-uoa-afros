@@ -3,6 +3,7 @@
 #include <table.h>
 #include <plan.h>
 #include "../include/robin_hood_hash.h"
+#include "../include/hopscotch_hash.h"
 
 void sort(std::vector<std::vector<Data>>& table) {
     std::sort(table.begin(), table.end());
@@ -586,3 +587,48 @@ TEST_CASE("Sequential collisions", "[robinhood]") {
     REQUIRE((*res9)[0] == 300);
 }
 
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// Hopscotch Hash Unit-Tests//
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+using HHT = HopscotchHashTable<std::string>;
+using Bucket = typename HHT::Bucket;
+
+TEST_CASE("ctz() correctly counts trailing zeros", "[hopscotch]") {
+    REQUIRE(HHT::ctz(0b1) == 0);
+    REQUIRE(HHT::ctz(0b10) == 1);
+    REQUIRE(HHT::ctz(0b1000) == 3);
+    REQUIRE(HHT::ctz(0b10000000) == 7);
+    REQUIRE(HHT::ctz(0) == -1);
+}
+
+TEST_CASE("Bucket initializes with default values", "[hopscotch]") {
+    Bucket b;
+    REQUIRE_FALSE(b.occupied);
+    REQUIRE(b.neighborhood_info == 0);
+    REQUIRE(b.indices.empty());
+}
+
+TEST_CASE("insertInBucket correctly sets bucket and neighborhood_info", "[insertInBucket]") {
+    HopscotchHashTable<std::string> hopscotchTable;
+
+    size_t home = 2;
+    size_t target = 5;
+    std::string key = "hello";
+    size_t row = 42;
+
+    hopscotchTable.insertInBucket(home, target, key, row);
+
+    // target bucket state
+    REQUIRE(hopscotchTable.buckets[target].occupied);
+    REQUIRE(hopscotchTable.buckets[target].key == key);
+    REQUIRE(hopscotchTable.buckets[target].indices.size() == 1);
+    REQUIRE(hopscotchTable.buckets[target].indices[0] == row);
+
+    // neighborhood_info updated correctly
+    size_t offset = (target + hopscotchTable.capacity - home) % hopscotchTable.capacity;
+    REQUIRE((hopscotchTable.buckets[home].neighborhood_info & (1u << offset)) != 0);
+
+    // size incremented
+    REQUIRE(hopscotchTable.size == 1);
+}
