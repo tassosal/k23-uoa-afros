@@ -591,15 +591,15 @@ TEST_CASE("Sequential collisions", "[robinhood]") {
 // Hopscotch Hash Unit-Tests//
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-using HHT = HopscotchHashTable<std::string>;
-using Bucket = typename HHT::Bucket;
+using Bucket = typename HopscotchHashTable<int>::Bucket;
 
 TEST_CASE("ctz() correctly counts trailing zeros", "[hopscotch]") {
-    REQUIRE(HHT::ctz(0b1) == 0);
-    REQUIRE(HHT::ctz(0b10) == 1);
-    REQUIRE(HHT::ctz(0b1000) == 3);
-    REQUIRE(HHT::ctz(0b10000000) == 7);
-    REQUIRE(HHT::ctz(0) == -1);
+    HopscotchHashTable<int> hopscotchTable;
+    REQUIRE(hopscotchTable.ctz(0b1) == 0);
+    REQUIRE(hopscotchTable.ctz(0b10) == 1);
+    REQUIRE(hopscotchTable.ctz(0b1000) == 3);
+    REQUIRE(hopscotchTable.ctz(0b10000000) == 7);
+    REQUIRE(hopscotchTable.ctz(0) == -1);
 }
 
 TEST_CASE("Bucket initializes with default values", "[hopscotch]") {
@@ -609,26 +609,90 @@ TEST_CASE("Bucket initializes with default values", "[hopscotch]") {
     REQUIRE(b.indices.empty());
 }
 
-TEST_CASE("insertInBucket correctly sets bucket and neighborhood_info", "[insertInBucket]") {
-    HopscotchHashTable<std::string> hopscotchTable;
+
+TEST_CASE("insertInBucket correctly sets bucket and neighborhood_info", "[insertInBucket][hopscotch]") {
+    HopscotchHashTable<int> hopscotchTable;
 
     size_t home = 2;
-    size_t target = 5;
-    std::string key = "hello";
-    size_t row = 42;
 
-    hopscotchTable.insertInBucket(home, target, key, row);
+    SECTION("Single insert updates home neighborhood_info and target bucket correctly") {
+        size_t target = 5;
+        int key = 100;
+        size_t row = 42;
 
-    // target bucket state
-    REQUIRE(hopscotchTable.buckets[target].occupied);
-    REQUIRE(hopscotchTable.buckets[target].key == key);
-    REQUIRE(hopscotchTable.buckets[target].indices.size() == 1);
-    REQUIRE(hopscotchTable.buckets[target].indices[0] == row);
+        hopscotchTable.insertInBucket(home, target, key, row);
 
-    // neighborhood_info updated correctly
-    size_t offset = (target + hopscotchTable.capacity - home) % hopscotchTable.capacity;
-    REQUIRE((hopscotchTable.buckets[home].neighborhood_info & (1u << offset)) != 0);
+        // Target bucket
+        REQUIRE(hopscotchTable.buckets[target].occupied);
+        REQUIRE(hopscotchTable.buckets[target].key == key);
+        REQUIRE(hopscotchTable.buckets[target].indices.size() == 1);
+        REQUIRE(hopscotchTable.buckets[target].indices[0] == row);
 
-    // size incremented
-    REQUIRE(hopscotchTable.size == 1);
+        // Neighborhood info — only one bit set, correct offset
+        size_t offset = (target + hopscotchTable.capacity - home) % hopscotchTable.capacity;
+        uint32_t expected_map = (1u << offset);
+        REQUIRE(hopscotchTable.buckets[home].neighborhood_info == expected_map);
+
+        // Table size incremented
+        REQUIRE(hopscotchTable.size == 1);
+    }
+
+    SECTION("Multiple inserts from same home set multiple bits correctly") {
+        // Insert first key (offset 3)
+        hopscotchTable.insertInBucket(home, 5, 200, 10);
+        // Insert second key (offset 4)
+        hopscotchTable.insertInBucket(home, 6, 300, 11);
+
+        // Expected offsets
+        size_t offset1 = (5 + hopscotchTable.capacity - home) % hopscotchTable.capacity;
+        size_t offset2 = (6 + hopscotchTable.capacity - home) % hopscotchTable.capacity;
+
+        uint32_t expected_map = (1u << offset1) | (1u << offset2);
+
+        // Both bits should be set
+        REQUIRE(hopscotchTable.buckets[home].neighborhood_info == expected_map);
+
+        // Both target buckets should be filled properly
+        REQUIRE(hopscotchTable.buckets[5].occupied);
+        REQUIRE(hopscotchTable.buckets[6].occupied);
+        REQUIRE(hopscotchTable.buckets[5].key == 200);
+        REQUIRE(hopscotchTable.buckets[6].key == 300);
+
+        // Ensure no unintended buckets are affected
+        for (size_t i = 0; i < hopscotchTable.capacity; ++i) {
+            if (i != home && i != 5 && i != 6) {
+                REQUIRE_FALSE(hopscotchTable.buckets[i].occupied);
+                REQUIRE(hopscotchTable.buckets[i].neighborhood_info == 0);
+            }
+        }
+
+        // Table size = 2
+        REQUIRE(hopscotchTable.size == 2);
+    }
+
+    SECTION("Inserting into same target twice should append to indices") {
+        size_t target = 4;
+        hopscotchTable.insertInBucket(home, target, 150, 1);
+        hopscotchTable.insertInBucket(home, target, 150, 2);
+
+        REQUIRE(hopscotchTable.buckets[target].occupied);
+        REQUIRE(hopscotchTable.buckets[target].key == 150);
+        REQUIRE(hopscotchTable.buckets[target].indices.size() == 2);
+        REQUIRE(hopscotchTable.buckets[target].indices[0] == 1);
+        REQUIRE(hopscotchTable.buckets[target].indices[1] == 2);
+
+        // neighborhood_info still has only one bit set
+        size_t offset = (target + hopscotchTable.capacity - home) % hopscotchTable.capacity;
+        uint32_t expected_map = (1u << offset);
+        REQUIRE(hopscotchTable.buckets[home].neighborhood_info == expected_map);
+
+        // size should be 2, since we inserted twice
+        REQUIRE(hopscotchTable.size == 2);
+    }
+
+    SECTION("insertInBucket throws if target offset exceeds HOP_RANGE"){
+        size_t target = home + hopscotchTable.HOP_RANGE + 1; // deliberately out of range
+
+        REQUIRE_THROWS(hopscotchTable.insertInBucket(home, target, 500, 60));
+    }
 }
