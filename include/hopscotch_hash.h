@@ -50,19 +50,18 @@ public:
         if (offset >= HOP_RANGE)
             throw std::runtime_error("Offset beyond neighborhood range");
 
-            // place the key and row index in the target bucket
-            buckets[target_bucket].key = key;
-            buckets[target_bucket].indices.push_back(row_idx);
-            buckets[target_bucket].occupied = true;
+        // place the key and row index in the target bucket
+        buckets[target_bucket].key = key;
+        buckets[target_bucket].indices.push_back(row_idx);
+        buckets[target_bucket].occupied = true;
 
-            // update home bucket's neighborhood_info bitmask
-            buckets[home_bucket].neighborhood_info |= (1u << offset);
+        // update home bucket's neighborhood_info bitmask
+        buckets[home_bucket].neighborhood_info |= (1u << offset);
 
-            ++size;
-        }
+        ++size;
+    }
 
-        void Insert(const KeyT& key, size_t row_idx) {
-            void Insert(const KeyT& key, size_t row_idx) {
+    void Insert(const KeyT& key, size_t row_idx) {
         size_t home_bucket = hash_value(key);
 
         // Αν υπάρχει ήδη το key — απλώς προσθέτουμε το row_idx
@@ -127,7 +126,6 @@ public:
         insertInBucket(home_bucket, free_bucket % capacity, key, row_idx);
     }
 
-    }
 
     void hash_value(const KeyT& key) {
         return std::hash<KeyT>{}(key) % capacity;
