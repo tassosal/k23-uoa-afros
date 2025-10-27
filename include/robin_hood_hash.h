@@ -111,4 +111,3 @@ private:
     std::vector<Bucket> buckets_;
     std::hash<KeyT> hasher_; // Reuse hasher instead of constructing per call
 };
-
