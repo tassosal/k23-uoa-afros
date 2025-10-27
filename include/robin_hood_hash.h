@@ -32,6 +32,7 @@ public:
         insert_into_table(key, row_idx, buckets_, capacity_);
     }
 
+    
     // Inline lookup
     inline std::vector<size_t>* lookup(const KeyT& key) {
         return lookup_in_table(key, buckets_, capacity_);
