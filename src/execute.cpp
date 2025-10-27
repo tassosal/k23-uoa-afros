@@ -20,8 +20,10 @@ struct JoinAlgorithm {
     template <class T>
     auto run() {
         namespace views = ranges::views;
-        // std::unordered_map<T, std::vector<size_t>> hash_table;
         RobinHoodHashTable<T> hash_table;
+
+        // Pre-reserve results vector to reduce reallocations
+        results.reserve(left.size() + right.size());
 
         if (build_left) {
             for (auto&& [idx, record]: left | views::enumerate) {
@@ -29,11 +31,6 @@ struct JoinAlgorithm {
                     [&hash_table, idx = idx](const auto& key) {
                         using Tk = std::decay_t<decltype(key)>;
                         if constexpr (std::is_same_v<Tk, T>) {
-                            // if (auto itr = hash_table.find(key); itr == hash_table.end()) {
-                            //     hash_table.emplace(key, std::vector<size_t>(1, idx));
-                            // } else {
-                            //     itr->second.push_back(idx);  
-                            // }
                             hash_table.insert(key, idx);
                         } else if constexpr (not std::is_same_v<Tk, std::monostate>) {
                             throw std::runtime_error("wrong type of field");
@@ -47,8 +44,6 @@ struct JoinAlgorithm {
                     [&](const auto& key) {
                         using Tk = std::decay_t<decltype(key)>;
                         if constexpr (std::is_same_v<Tk, T>) {
-                            // if (auto itr = hash_table.find(key); itr != hash_table.end()) {
-                            //     for (auto left_idx: itr->second) {
                             auto* matches = hash_table.lookup(key);
                             if (matches) {
                                 for (auto left_idx: *matches) {
@@ -79,11 +74,6 @@ struct JoinAlgorithm {
                     [&hash_table, idx = idx](const auto& key) {
                         using Tk = std::decay_t<decltype(key)>;
                         if constexpr (std::is_same_v<Tk, T>) {
-                            // if (auto itr = hash_table.find(key); itr == hash_table.end()) {
-                            //     hash_table.emplace(key, std::vector<size_t>(1, idx));
-                            // } else {
-                            //    itr->second.push_back(idx);  
-                            // }
                             hash_table.insert(key, idx);
                         } else if constexpr (not std::is_same_v<Tk, std::monostate>) {
                             throw std::runtime_error("wrong type of field");
@@ -97,8 +87,6 @@ struct JoinAlgorithm {
                     [&](const auto& key) {
                         using Tk = std::decay_t<decltype(key)>;
                         if constexpr (std::is_same_v<Tk, T>) {
-                            // if (auto itr = hash_table.find(key); itr != hash_table.end()) {
-                            //     for (auto left_idx: itr->second) {
                             auto* matches = hash_table.lookup(key);
                             if (matches) {
                                 for (auto right_idx: *matches) {
@@ -205,3 +193,4 @@ void* build_context() {
 void destroy_context([[maybe_unused]] void* context) {}
 
 } // namespace Contest
+
