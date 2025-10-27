@@ -32,7 +32,6 @@ public:
         insert_into_table(key, row_idx, buckets_, capacity_);
     }
 
-    
     // Inline lookup
     inline std::vector<size_t>* lookup(const KeyT& key) {
         return lookup_in_table(key, buckets_, capacity_);
@@ -112,4 +111,5 @@ private:
     std::vector<Bucket> buckets_;
     std::hash<KeyT> hasher_; // Reuse hasher instead of constructing per call
 };
+
 
