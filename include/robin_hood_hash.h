@@ -4,60 +4,55 @@
 #include <utility>
 #include <functional>
 #include <stdexcept>
+#include <type_traits>
 
-// Robin Hood Hash Table template class
+// Robin Hood Hash Table
 // Supports multiple values per key (stored in indices vector)
-// Uses incremental rehashing when load factor exceeds ~0.75
+// Performs full rehash when load factor exceeds ~0.55
+// Uses bit masking (since capacity is power of two) for faster probing
 template <typename KeyT>
 class RobinHoodHashTable {
 public:
     struct Bucket {
         KeyT key;
         std::vector<size_t> indices;
-        size_t psl = 0;
+        uint32_t psl = 0;
         bool occupied = false;
     };
 
     explicit RobinHoodHashTable(size_t capacity = 1 << 16)
-        : capacity_(capacity), size_(0), buckets_(capacity),
-          rehash_in_progress_(false), rehash_pos_(0) {}
+        : capacity_(capacity),
+          size_(0),
+          buckets_(capacity),
+          hasher_() {}
 
-    // Insert a key with its row index
-    void insert(const KeyT& key, size_t row_idx) {
+    // Inline insert for speed
+    inline void insert(const KeyT& key, size_t row_idx) {
         trigger_rehash();
-        incremental_rehash_step(); // do a bit of rehashing each insert
-
         insert_into_table(key, row_idx, buckets_, capacity_);
-
-        // If rehashing is ongoing, also move a few buckets from the old table
-        incremental_rehash_step();
     }
 
-    // Lookup a key and return pointer to its indices vector (or nullptr if not found)
-    std::vector<size_t>* lookup(const KeyT& key) {
-        // Search in both old and new tables if rehashing
-        auto* res = lookup_in_table(key, buckets_, capacity_);
-        if (res) return res;
-
-        if (rehash_in_progress_) {
-            return lookup_in_table(key, old_buckets_, old_capacity_);
-        }
-
-        return nullptr;
+    // Inline lookup
+    inline std::vector<size_t>* lookup(const KeyT& key) {
+        return lookup_in_table(key, buckets_, capacity_);
     }
 
 private:
-    // Perform insertion into a given bucket array
-    void insert_into_table(const KeyT& key, size_t row_idx,
-                           std::vector<Bucket>& table, size_t cap) {
-        size_t idx = std::hash<KeyT>{}(key) % cap;
-        size_t psl = 0;
-        Bucket new_bucket{key, {row_idx}, psl, true};
+    // Insert key-index pair into given bucket array
+    inline void insert_into_table(const KeyT& key, size_t row_idx,
+                                  std::vector<Bucket>& table, size_t cap) {
+        size_t mask = cap - 1;
+        size_t idx = hasher_(key) & mask;
+        uint32_t psl = 0;
+
+        Bucket new_bucket{key, {}, psl, true};
+        new_bucket.indices.reserve(4);  // pre-reserve to avoid reallocs
+        new_bucket.indices.push_back(row_idx);
 
         while (true) {
             auto& current = table[idx];
             if (!current.occupied) {
-                table[idx] = new_bucket;
+                table[idx] = std::move(new_bucket);
                 ++size_;
                 return;
             }
@@ -68,77 +63,52 @@ private:
             if (psl > current.psl) {
                 std::swap(new_bucket, current);
             }
-            ++idx;
             ++psl;
-            if (idx >= cap) idx = 0;
+            idx = (idx + 1) & mask; // bit mask wrapping (faster than modulo)
             new_bucket.psl = psl;
         }
     }
 
     // Lookup helper for a given table
-    std::vector<size_t>* lookup_in_table(const KeyT& key,
-                                         std::vector<Bucket>& table,
-                                         size_t cap) {
-        size_t idx = std::hash<KeyT>{}(key) % cap;
-        size_t psl = 0;
+    inline std::vector<size_t>* lookup_in_table(const KeyT& key,
+                                                std::vector<Bucket>& table,
+                                                size_t cap) {
+        size_t mask = cap - 1;
+        size_t idx = hasher_(key) & mask;
+        uint32_t psl = 0;
 
         while (true) {
             auto& current = table[idx];
             if (!current.occupied) return nullptr;
             if (current.key == key) return &current.indices;
             if (psl > current.psl) return nullptr;
-            ++idx;
             ++psl;
-            if (idx >= cap) idx = 0;
+            idx = (idx + 1) & mask;
         }
     }
 
-    // Trigger rehashing if load factor exceeds 0.75
-    void trigger_rehash() {
-        if (!rehash_in_progress_ && size_ >= capacity_ * 0.75) {
-            rehash_in_progress_ = true;
-            old_buckets_ = std::move(buckets_);
-            old_capacity_ = capacity_;
-            capacity_ *= 2;
-            buckets_ = std::vector<Bucket>(capacity_);
-            rehash_pos_ = 0;
-        }
-    }
+    // Trigger rehashing if load factor exceeds 0.55 for faster runtime
+    inline void trigger_rehash() {
+        if (size_ < capacity_ * 0.55) return;
 
-    // Move a few buckets per insert to gradually complete rehashing
-    void incremental_rehash_step(size_t step_size = 8) {
-        if (!rehash_in_progress_) return;
+        size_t new_capacity = capacity_ * 2;
+        std::vector<Bucket> new_table(new_capacity);
 
-        size_t moved = 0;
-        while (moved < step_size && rehash_pos_ < old_capacity_) {
-            auto& bucket = old_buckets_[rehash_pos_];
+        for (auto& bucket : buckets_) {
             if (bucket.occupied) {
                 for (auto idx : bucket.indices)
-                    insert_into_table(bucket.key, idx, buckets_, capacity_);
-                bucket.occupied = false;
+                    insert_into_table(bucket.key, idx, new_table, new_capacity);
             }
-            ++rehash_pos_;
-            ++moved;
         }
 
-        // Finish rehash
-        if (rehash_pos_ >= old_capacity_) {
-            old_buckets_.clear();
-            old_buckets_.shrink_to_fit();
-            rehash_in_progress_ = false;
-        }
+        buckets_.swap(new_table);
+        capacity_ = new_capacity;
     }
 
 private:
     size_t capacity_;
     size_t size_;
     std::vector<Bucket> buckets_;
-
-    // incremental rehashing state
-    bool rehash_in_progress_;
-    size_t rehash_pos_;
-    std::vector<Bucket> old_buckets_;
-    size_t old_capacity_;
+    std::hash<KeyT> hasher_; // Reuse hasher instead of constructing per call
 };
-
 
