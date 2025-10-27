@@ -112,5 +112,3 @@ private:
     std::hash<KeyT> hasher_; // Reuse hasher instead of constructing per call
 };
 
-
-
