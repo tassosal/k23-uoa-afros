@@ -8,7 +8,7 @@
 
 // Robin Hood Hash Table
 // Supports multiple values per key (stored in indices vector)
-// Performs full rehash when load factor exceeds ~0.55
+// Performs full rehash when load factor exceeds ~0.53
 // Uses bit masking (since capacity is power of two) for faster probing
 template <typename KeyT>
 class RobinHoodHashTable {
@@ -87,9 +87,9 @@ private:
         }
     }
 
-    // Trigger rehashing if load factor exceeds 0.55 for faster runtime
+    // Trigger rehashing if load factor exceeds 0.53 for faster runtime
     inline void trigger_rehash() {
-        if (size_ < capacity_ * 0.55) return;
+        if (size_ < capacity_ * 0.53) return;
 
         size_t new_capacity = capacity_ * 2;
         std::vector<Bucket> new_table(new_capacity);
@@ -111,4 +111,3 @@ private:
     std::vector<Bucket> buckets_;
     std::hash<KeyT> hasher_; // Reuse hasher instead of constructing per call
 };
-
