@@ -480,8 +480,6 @@ TEST_CASE("Zero and negative keys", "[robinhood]") {
     REQUIRE(missing == nullptr);
 }
 
-// Comment out to check after implementing rehash
-
 // Test inserting a large number of keys to force multiple swaps and wraparounds (REHASHING UNIT-TEST)
 TEST_CASE("Insert 50 colliding keys into table of size 16", "[robinhood]") {
     RobinHoodHashTable<int> table(16);
@@ -510,7 +508,7 @@ TEST_CASE("Insert 50 colliding keys into table of size 16", "[robinhood]") {
     // Check last inserted key
     auto* last = table.lookup(49 * 16);
     
-    // This depends on whether your table resizes or not
+    // Checking resizes
     if (last != nullptr) {
         INFO("Last key stored successfully");
     } else {
