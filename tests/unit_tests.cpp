@@ -695,4 +695,239 @@ TEST_CASE("insertInBucket correctly sets bucket and neighborhood_info", "[insert
 
         REQUIRE_THROWS(hopscotchTable.insertInBucket(home, target, 500, 60));
     }
+
+}
+
+
+TEST_CASE("Basic insertion works", "[insert][hopscotch]") {
+    HopscotchHashTable<int> table;
+    REQUIRE(table.size == 0);
+
+    table.Insert(42, 1);
+    REQUIRE(table.size == 1);
+
+    // Ο κάδος που περιέχει το 42 πρέπει να είναι occupied
+    size_t idx = table.hash_value(42);
+    bool found = false;
+    for (size_t i = 0; i < table.HOP_RANGE; ++i) {
+        auto& b = table.buckets[(idx + i) % table.capacity];
+        if (b.occupied && b.key == 42) {
+            found = true;
+            REQUIRE(b.indices.size() == 1);
+            REQUIRE(b.indices[0] == 1);
+            break;
+        }
+    }
+    REQUIRE(found);
+}
+
+TEST_CASE("Duplicate keys append indices", "[insert][hopscotch]") {
+    HopscotchHashTable<int> table;
+
+    table.Insert(10, 1);
+    table.Insert(10, 2);
+
+    size_t idx = table.hash_value(10);
+    bool found = false;
+    for (size_t i = 0; i < table.HOP_RANGE; ++i) {
+        auto& b = table.buckets[(idx + i) % table.capacity];
+        if (b.occupied && b.key == 10) {
+            found = true;
+            REQUIRE(b.indices.size() == 2);
+            REQUIRE(b.indices[0] == 1);
+            REQUIRE(b.indices[1] == 2);
+            break;
+        }
+    }
+    REQUIRE(found);
+}
+
+TEST_CASE("Collisions handled within HOP_RANGE", "[insert][collision][hopscotch]") {
+    HopscotchHashTable<int> table;
+
+    // Προκαλούμε συγκρούσεις με διαφορετικά keys που hash-άρουν στο ίδιο bucket
+    int base = 5;
+    for (int i = 0; i < 5; ++i) {
+        table.Insert(base + i * table.capacity, i);  // ίδιο hash mod capacity
+    }
+
+    // Όλα πρέπει να έχουν εισαχθεί σωστά
+    REQUIRE(table.size == 5);
+
+    // Και να βρίσκονται μέσα στο hop range
+    size_t home = table.hash_value(base);
+    for (int i = 0; i < 5; ++i) {
+        bool found = false;
+        for (size_t j = 0; j < table.HOP_RANGE; ++j) {
+            auto& b = table.buckets[(home + j) % table.capacity];
+            if (b.occupied && b.key == base + i * table.capacity) {
+                found = true;
+                break;
+            }
+        }
+        REQUIRE(found);
+    }
+}
+
+TEST_CASE("Shifting occurs when free slot outside HOP_RANGE", "[insert][shift][hopscotch]") {
+    HopscotchHashTable<int> table;
+
+    // Τεχνητά γεμίζουμε το neighborhood ώστε να αναγκαστεί shifting
+    size_t home = table.hash_value(1);
+    for (size_t i = 0; i < table.HOP_RANGE - 1; ++i) {
+        table.Insert(static_cast<int>(i + 1000), i);
+    }
+
+    // Η επόμενη εισαγωγή πρέπει να προκαλέσει shifting, αλλά όχι σφάλμα
+    REQUIRE_NOTHROW(table.Insert(1, 999));
+
+    // Πρέπει να έχει προστεθεί
+    bool found = false;
+    for (size_t i = 0; i < table.HOP_RANGE; ++i) {
+        auto& b = table.buckets[(home + i) % table.capacity];
+        if (b.occupied && b.key == 1) {
+            found = true;
+            break;
+        }
+    }
+    REQUIRE(found);
+}
+
+
+TEST_CASE("Neighborhood info bitmask correctness", "[insert][bitmask][hopscotch]") {
+    HopscotchHashTable<int> table;
+
+    int key1 = 10, key2 = 11;
+    size_t home = table.hash_value(key1);
+
+    table.Insert(key1, 1);
+    table.Insert(key2, 2);
+
+    auto& bucket = table.buckets[home];
+    REQUIRE(bucket.neighborhood_info != 0);
+
+    // Τουλάχιστον ένα bit πρέπει να είναι ενεργό (π.χ. για το key1)
+    bool has_bit = false;
+    for (int i = 0; i < 32; ++i) {
+        if (bucket.neighborhood_info & (1u << i)) {
+            has_bit = true;
+            break;
+        }
+    }
+    REQUIRE(has_bit);
+}
+
+
+// TEST_CASE("Rehash doubles capacity and preserves keys", "[rehash]") {
+//     HopscotchHashTable<int> table;
+//     table.capacity = 8;
+//     table.buckets = std::vector<HopscotchHashTable<int>::Bucket>(table.capacity);
+
+//     for (int i = 0; i < 7; ++i)
+//         table.Insert(i, i * 100);
+
+//     REQUIRE(table.size == 7);
+//     REQUIRE(table.capacity == 8);
+
+//     // trigger rehash by exceeding load factor
+//     table.Insert(99, 999);
+
+//     REQUIRE(table.capacity >= 16);
+//     REQUIRE(table.size == 8);
+
+//     // verify all elements preserved
+//     for (int i = 0; i < 6; ++i) {
+//         bool found = false;
+//         size_t home = table.hash_value(i);
+//         for (size_t j = 0; j < table.HOP_RANGE; ++j) {
+//             auto& b = table.buckets[(home + j) % table.capacity];
+//             if (b.occupied && b.key == i) {
+//                 REQUIRE(b.indices[0] == i * 100);
+//                 found = true;
+//                 break;
+//             }
+//         }
+//         REQUIRE(found);
+//     }
+// }
+
+// TEST_CASE("Rehash occurs when relocation fails (table full)", "[rehash][insert]") {
+//     HopscotchHashTable<int> table;
+//     table.capacity = 4;
+//     table.buckets = std::vector<HopscotchHashTable<int>::Bucket>(table.capacity);
+
+//     // fill it fully
+//     for (int i = 0; i < 4; ++i)
+//         table.Insert(i, i);
+
+//     size_t old_capacity = table.capacity;
+//     table.Insert(777, 77); // should cause rehash due to full table
+
+//     REQUIRE(table.capacity > old_capacity);
+//     REQUIRE(table.size == 5);
+// }
+
+TEST_CASE("Rehash preserves duplicate key indices", "[rehash][duplicate]") {
+    HopscotchHashTable<int> table;
+    table.capacity = 4;
+    table.buckets = std::vector<HopscotchHashTable<int>::Bucket>(table.capacity);
+
+    table.Insert(5, 10);
+    table.Insert(5, 20);
+    table.Insert(5, 30);
+
+    // manual rehash
+    table.Rehash(8);
+
+    bool found = false;
+    size_t home = table.hash_value(5);
+    for (size_t j = 0; j < table.HOP_RANGE; ++j) {
+        auto& b = table.buckets[(home + j) % table.capacity];
+        if (b.occupied && b.key == 5) {
+            REQUIRE(b.indices.size() == 3);
+            REQUIRE(b.indices[0] == 10);
+            REQUIRE(b.indices[1] == 20);
+            REQUIRE(b.indices[2] == 30);
+            found = true;
+            break;
+        }
+    }
+    REQUIRE(found);
+}
+
+TEST_CASE("Rehash does not lose neighborhood integrity", "[rehash][bitmask][hopscotch]") {
+    HopscotchHashTable<int> table;
+    table.capacity = 8;
+    table.buckets = std::vector<HopscotchHashTable<int>::Bucket>(table.capacity);
+
+    // fill neighborhood area
+    for (int i = 0; i < 6; ++i)
+        table.Insert(i * 2, i);
+
+    uint32_t before_mask = 0;
+    for (const auto& b : table.buckets)
+        before_mask |= b.neighborhood_info;
+
+    // trigger rehash
+    table.Rehash(16);
+
+    uint32_t after_mask = 0;
+    for (const auto& b : table.buckets)
+        after_mask |= b.neighborhood_info;
+
+    // There should still be some active bits
+    REQUIRE(after_mask != 0);
+    // All keys should still be accessible
+    for (int i = 0; i < 6; ++i) {
+        bool found = false;
+        size_t home = table.hash_value(i * 2);
+        for (size_t j = 0; j < table.HOP_RANGE; ++j) {
+            auto& b = table.buckets[(home + j) % table.capacity];
+            if (b.occupied && b.key == i * 2) {
+                found = true;
+                break;
+            }
+        }
+        REQUIRE(found);
+    }
 }
