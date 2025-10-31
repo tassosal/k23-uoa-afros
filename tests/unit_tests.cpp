@@ -3,6 +3,7 @@
 #include <table.h>
 #include <plan.h>
 #include "../include/robin_hood_hash.h"
+#include "../include/hopscotch_hash.h"
 
 void sort(std::vector<std::vector<Data>>& table) {
     std::sort(table.begin(), table.end());
@@ -584,3 +585,142 @@ TEST_CASE("Sequential collisions", "[robinhood]") {
     REQUIRE((*res9)[0] == 300);
 }
 
+
+// Hopscotch Hash Unit-Tests //
+
+TEST_CASE("Basic insertion and lookup", "[hopscotch]") {
+    HopscotchHashTable<int> table;
+    table.Insert(42, 100);
+    table.Insert(13, 200);
+
+    auto* res42 = table.Search(42);
+    REQUIRE(res42 != nullptr);
+    REQUIRE(res42->size() == 1);
+    REQUIRE((*res42)[0] == 100);
+
+    auto* res13 = table.Search(13);
+    REQUIRE(res13 != nullptr);
+    REQUIRE(res13->size() == 1);
+    REQUIRE((*res13)[0] == 200);
+}
+
+TEST_CASE("Duplicate key appends new index", "[hopscotch]") {
+    HopscotchHashTable<int> table;
+    table.Insert(99, 1);
+    table.Insert(99, 2);
+    table.Insert(99, 3);
+
+    auto* res = table.Search(99);
+    REQUIRE(res != nullptr);
+    REQUIRE(res->size() == 3);
+    REQUIRE((*res)[0] == 1);
+    REQUIRE((*res)[1] == 2);
+    REQUIRE((*res)[2] == 3);
+}
+
+TEST_CASE("Sequential collisions in the same neighborhood", "[hopscotch]") {
+    HopscotchHashTable<int> table;
+    // Keys that will hash to same bucket modulo capacity (simulate dense region)
+    size_t base = 4; // small capacity to force neighborhood clustering
+    table.capacity = 32; // reduce to test movement logic easily
+
+    table.Insert(1, 100);
+    table.Insert(33, 200);  // 33 % 32 == 1 % 32
+    table.Insert(65, 300);  // 65 % 32 == 1 % 32
+
+    auto* res1 = table.Search(1);
+    REQUIRE(res1 != nullptr);
+    REQUIRE((*res1)[0] == 100);
+
+    auto* res33 = table.Search(33);
+    REQUIRE(res33 != nullptr);
+    REQUIRE((*res33)[0] == 200);
+
+    auto* res65 = table.Search(65);
+    REQUIRE(res65 != nullptr);
+    REQUIRE((*res65)[0] == 300);
+}
+
+TEST_CASE("Search for missing key returns nullptr", "[hopscotch]") {
+    HopscotchHashTable<int> table;
+    table.Insert(10, 1);
+    table.Insert(20, 2);
+    auto* res = table.Search(999);
+    REQUIRE(res == nullptr);
+}
+
+TEST_CASE("Rehash triggers correctly and preserves data", "[hopscotch]") {
+    HopscotchHashTable<int> table;
+    table.capacity = 8; // Force smaller to trigger rehash quickly
+
+    for (int i = 0; i < 10; ++i)
+        table.Insert(i, i * 10);
+
+    REQUIRE(table.capacity >= 16); // Rehash should have doubled capacity
+
+    for (int i = 0; i < 10; ++i) {
+        auto* res = table.Search(i);
+        REQUIRE(res != nullptr);
+        REQUIRE((*res)[0] == i * 10);
+    }
+}
+
+TEST_CASE("Insert beyond HOP_RANGE forces rehash", "[hopscotch]") {
+    HopscotchHashTable<int> table;
+    table.capacity = 32;
+
+    // Fill one neighborhood entirely to force relocation or rehash
+    size_t home = 7;
+    for (int i = 0; i < HopscotchHashTable<int>::HOP_RANGE + 2; ++i) {
+        table.Insert(home * 100 + i, i);
+    }
+
+    // We should still find every inserted key
+    for (int i = 0; i < HopscotchHashTable<int>::HOP_RANGE + 2; ++i) {
+        auto* res = table.Search(home * 100 + i);
+        REQUIRE(res != nullptr);
+        REQUIRE((*res)[0] == i);
+    }
+}
+
+TEST_CASE("updateNextMoveOffset and neighborhood bits consistency", "[hopscotch]") {
+    HopscotchHashTable<int> table;
+
+    size_t i = 0;
+    table.setNeighborhoodBit(i, 2, true);
+    table.setNeighborhoodBit(i, 5, true);
+    REQUIRE(table.buckets[i].next_move_offset == 2);
+
+    table.setNeighborhoodBit(i, 2, false);
+    REQUIRE(table.buckets[i].next_move_offset == 5);
+
+    table.setNeighborhoodBit(i, 5, false);
+    REQUIRE(table.buckets[i].next_move_offset == -1);
+}
+
+TEST_CASE("Rehash reinserts keys with multiple indices", "[hopscotch]") {
+    HopscotchHashTable<int> table;
+    table.capacity = 8;
+
+    table.Insert(7, 100);
+    table.Insert(7, 200); // same key, multiple rows
+    REQUIRE(table.Search(7)->size() == 2);
+
+    // Trigger rehash
+    table.Rehash(16);
+
+    auto* res = table.Search(7);
+    REQUIRE(res != nullptr);
+    REQUIRE(res->size() == 2);
+    REQUIRE((*res)[0] == 100);
+    REQUIRE((*res)[1] == 200);
+}
+
+TEST_CASE("idx() wraps correctly with power-of-two capacity", "[hopscotch]") {
+    HopscotchHashTable<int> table;
+    table.capacity = 8;
+
+    REQUIRE(table.idx(9) == 1);
+    REQUIRE(table.idx(15) == 7);
+    REQUIRE(table.idx(16) == 0);
+}
