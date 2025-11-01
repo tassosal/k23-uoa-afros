@@ -12,11 +12,6 @@ public:
     using ValueT = std::vector<size_t>;
 
     static constexpr double LOAD_FACTOR = 0.5;
-<<<<<<< HEAD
-=======
-    // static constexpr size_t MAX_DISPLACEMENTS = 500;
-    // size_t displacements_counter = 0;
->>>>>>> 78c54531bd80c387147236092baeeef5d7720fc1
 
     struct Bucket {
         KeyT key{};
@@ -34,11 +29,7 @@ public:
 
 
 
-<<<<<<< HEAD
     // ---- Hash functions 
-=======
-    // ---- Hash functions ---------------------------------
->>>>>>> 78c54531bd80c387147236092baeeef5d7720fc1
     inline size_t h1(const KeyT& key) const {
         return std::hash<KeyT>{}(key) & (capacity - 1);
     }
@@ -85,7 +76,6 @@ public:
         }
     }
 
-<<<<<<< HEAD
     // ---- Core insertion 
     bool placeKey( KeyT& key, ValueT& value, size_t* displacements_counter = 0) {
 
@@ -111,32 +101,10 @@ public:
             Bucket displaced = std::move(T1[pos1]);
             size--;
             (*displacements_counter) ++ ;
-=======
-   
-
-    // ---- Core insertion (recursive cuckooing) -----------
-    bool placeKey( KeyT& key, ValueT& value, size_t* displacements_counter = 0) {
-        // printf("depth=%zu\n", depth);
-        // printf("size=%zu\n", size);
-
-        
-        // if (depth >= std::max(size_t(1), this->size))
-        //     return false; // cycle detected
-
-        // if (*displacements_counter >= std::max(size_t(1), this->size)){
-        //     *displacements_counter = 0;
-        //     return false; // too many displacements, likely cycle
-        // }
-
-while(*displacements_counter < std::max(size_t(1), this->size)){
-        size_t pos1 = h1(key);
-        if (!T1[pos1].occupied) {
->>>>>>> 78c54531bd80c387147236092baeeef5d7720fc1
             T1[pos1].key = key;
             T1[pos1].value = value;
             T1[pos1].occupied = true;
             size++;
-<<<<<<< HEAD
 
             size_t pos2 = h2(displaced.key);
             if (!T2[pos2].occupied) {
@@ -151,74 +119,22 @@ while(*displacements_counter < std::max(size_t(1), this->size)){
                 *displacements_counter = 0;
                 return true;
             }
-=======
-            *displacements_counter = 0;
-            return true;
-        }
-
-        if (T1[pos1].key == key) {
-            // append to existing
-            T1[pos1].value.insert(T1[pos1].value.end(), value.begin(), value.end());
-            *displacements_counter = 0;
-            return true;
-        }
-
-        // displace occupant
-        Bucket displaced = std::move(T1[pos1]);
-        size--;
-        (*displacements_counter) ++ ;
-        T1[pos1].key = key;
-        T1[pos1].value = value;
-        T1[pos1].occupied = true;
-        size++;
->>>>>>> 78c54531bd80c387147236092baeeef5d7720fc1
 
             Bucket displaced2 = std::move(T2[pos2]);
             size--;
             (*displacements_counter) ++ ;
             T2[pos2] = displaced;
-<<<<<<< HEAD
             size--;
 
             key = displaced2.key;
             value = displaced2.value;
-=======
-            size++;
-            *displacements_counter = 0;
-            return true;
->>>>>>> 78c54531bd80c387147236092baeeef5d7720fc1
         }
             
             *displacements_counter = 0;
             return false;
     }    
 
-<<<<<<< HEAD
     // ---- Public Insert 
-=======
-        if (T2[pos2].key == displaced.key) {
-            T2[pos2].value.insert(T2[pos2].value.end(), displaced.value.begin(), displaced.value.end());
-            *displacements_counter = 0;
-            return true;
-        }
-
-        Bucket displaced2 = std::move(T2[pos2]);
-        size--;
-        (*displacements_counter) ++ ;
-        T2[pos2] = displaced;
-        size--;
-
-        key = displaced2.key;
-        value = displaced2.value;
-}
-        
-        *displacements_counter = 0;
-        return false;
-        // return placeKey(displaced2.key, displaced2.value, displacements_counter);
-    }
-
-    // ---- Public Insert ----------------------------------
->>>>>>> 78c54531bd80c387147236092baeeef5d7720fc1
     void Insert(const KeyT& key, size_t idx) {
         ValueT val{idx};
 
@@ -231,30 +147,15 @@ while(*displacements_counter < std::max(size_t(1), this->size)){
         if (loadFactorExceeded())
             Rehash(capacity * 2);
 
-<<<<<<< HEAD
-=======
-        // if (!placeKey(key, val)) {
-        //     printf("Rehashing...\n");
-        //     Rehash(capacity * 2);
-        //     Insert(key, idx);
-        // }
-
-
->>>>>>> 78c54531bd80c387147236092baeeef5d7720fc1
         // Keep trying until it succeeds
         size_t counter = 0;
         KeyT tmp_key = key;
         ValueT tmp_val = val;
         while (!placeKey(tmp_key, tmp_val, &counter)) {
-<<<<<<< HEAD
             // printf("Rehashing...\n");
-=======
-            printf("Rehashing...\n");
->>>>>>> 78c54531bd80c387147236092baeeef5d7720fc1
             Rehash(capacity * 2);
             counter = 0;
         }
-
     }
 
     // ---- Search
@@ -294,11 +195,4 @@ while(*displacements_counter < std::max(size_t(1), this->size)){
     size_t Size() const { return size; }
     size_t Capacity() const { return 2 * capacity; }
 
-<<<<<<< HEAD
 };
-
-
-=======
-
-};
->>>>>>> 78c54531bd80c387147236092baeeef5d7720fc1
