@@ -865,6 +865,7 @@ TEST_CASE("Table maintains values after multiple rehashes", "[cuckoo][edge]") {
         table.Insert(i, i*10);
     }
 
+<<<<<<< HEAD
     // Verify all inserted values are present
     for (int i = 0; i < 20; ++i) {
         auto* val = table.Search(i);
@@ -933,4 +934,122 @@ TEST_CASE("Insert causes displacement circle and triggers rehash", "[cuckoo][edg
 
 
 
+=======
+    REQUIRE(table.Size() == keys.size());
+
+    table.Rehash(table.capacity * 2);
+
+    // after rehash, ensure size is same and no key was lost or duplicated
+    REQUIRE(table.Size() == keys.size());
+
+    std::set<int> found;
+    for (int k : keys) {
+        const auto* v = table.Search(k);
+        REQUIRE(v != nullptr);
+        REQUIRE((*v)[0] == static_cast<size_t>(k));
+        found.insert(k);
+    }
+
+    REQUIRE(found == keys);
+}
+
+TEST_CASE("Cuckoo - Stress test with repeated rehashing", "[cuckoo][stress]") {
+    CuckooHashTable<int> table;
+
+    for (int i = 0; i < 10000; ++i)
+        table.Insert(i, i);
+
+    REQUIRE(table.Size() == 10000);
+
+    // trigger rehash manually
+    table.Rehash(table.capacity * 2);
+    REQUIRE(table.Size() == 10000);
+
+    // all keys must still exist
+    for (int i = 0; i < 10000; i += 137) {
+        const auto* v = table.Search(i);
+        REQUIRE(v != nullptr);
+        REQUIRE((*v)[0] == static_cast<size_t>(i));
+    }
+}
+
+TEST_CASE("Cuckoo - Load factor remains below threshold", "[cuckoo][loadfactor]") {
+    CuckooHashTable<int> table;
+
+    for (int i = 0; i < 2000; ++i)
+        table.Insert(i, i);
+
+    REQUIRE(table.LoadFactor() <= CuckooHashTable<int>::LOAD_FACTOR * 2.0);
+}
+
+TEST_CASE("Cuckoo - Rehash does not create duplicate buckets", "[cuckoo][duplication]") {
+    CuckooHashTable<int> table;
+
+    for (int i = 0; i < 300; ++i)
+        table.Insert(i, i);
+
+    size_t before = table.Size();
+    table.Rehash(table.capacity * 2);
+    size_t after = table.Size();
+
+    REQUIRE(before == after);
+}
+
+TEST_CASE("Cuckoo - Size consistency check", "[cuckoo][diagnostic]") {
+    CuckooHashTable<int> table;
+
+    for (int i = 0; i < 2000; ++i)
+        table.Insert(i, i);
+
+    // verify that reported size == number of unique keys
+    std::set<int> unique_keys;
+    for (int i = 0; i < 2000; ++i)
+        unique_keys.insert(i);
+
+    REQUIRE(table.Size() == unique_keys.size()); // <-- this will likely FAIL
+}
+
+TEST_CASE("Cuckoo - Size consistency after rehash", "[cuckoo][diagnostic]") {
+    CuckooHashTable<int> table;
+
+    for (int i = 0; i < 1000; ++i)
+        table.Insert(i, i);
+
+    table.Rehash(table.capacity * 2);
+    table.Rehash(table.capacity * 2); // double rehash
+
+    // check consistency again
+    std::set<int> unique_keys;
+    for (int i = 0; i < 1000; ++i)
+        unique_keys.insert(i);
+
+    REQUIRE(table.Size() == unique_keys.size()); // likely FAILS
+}
+
+TEST_CASE("Cuckoo - No duplicate key in both tables simultaneously", "[cuckoo][internal]") {
+    CuckooHashTable<int> table;
+
+    for (int i = 0; i < 200; ++i)
+        table.Insert(i, i);
+
+    // Insert duplicates to force displacements
+    for (int i = 0; i < 200; ++i)
+        table.Insert(i, i + 1000);
+
+    // Now manually inspect tables for duplicates
+    std::unordered_map<int, int> key_counts;
+    for (auto& b : table.T1)
+        if (b.occupied)
+            key_counts[b.key]++;
+    for (auto& b : table.T2)
+        if (b.occupied)
+            key_counts[b.key]++;
+
+    for (auto& [key, count] : key_counts) {
+        REQUIRE(count == 1); // no key should appear in both tables
+    }
+}
+
+
+>>>>>>> 78c54531bd80c387147236092baeeef5d7720fc1
 
