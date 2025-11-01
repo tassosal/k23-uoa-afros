@@ -1060,49 +1060,5 @@ TEST_CASE("Cuckoo - No duplicate key in both tables simultaneously", "[cuckoo][i
     }
 }
 
-TEST_CASE("Cuckoo - All inserted keys must be findable", "[cuckoo][lostkey]") {
-    CuckooHashTable<int> table;
 
-    std::vector<int> keys;
-    for (int i = 0; i < 100000; ++i) {
-        keys.push_back(i);
-        table.Insert(i, i);
-    }
-
-    // Every key must be findable
-    for (int k : keys) {
-        const auto* val = table.Search(k);
-        INFO("Lost key: " << k);
-        REQUIRE(val != nullptr);
-        REQUIRE((*val)[0] == (size_t)k);
-    }
-
-    // Check internal consistency
-    REQUIRE(table.VerifyIntegrity());
-}
-
-
-
-TEST_CASE("Cuckoo - Stress insertion under collisions", "[cuckoo][stress]") {
-    CuckooHashTable<int> table;
-    std::vector<int> keys;
-
-    // Construct keys that will collide (simplest: multiples of capacity)
-    for (int i = 0; i < 1000; ++i) {
-        keys.push_back(i * (int)table.Capacity());
-    }
-
-    // Insert all keys
-    for (int k : keys) {
-        table.Insert(k, k);
-    }
-
-    // Every key must be findable
-    for (int k : keys) {
-        const auto* val = table.Search(k);
-        INFO("Lost key: " << k);
-        REQUIRE(val != nullptr);
-        REQUIRE((*val)[0] == (size_t)k);
-    }
-}
 

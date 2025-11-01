@@ -13,7 +13,8 @@ public:
     using ValueT = std::vector<size_t>;
 
     static constexpr double LOAD_FACTOR = 0.5;
-    static constexpr size_t MAX_DISPLACEMENTS = 500;
+    // static constexpr size_t MAX_DISPLACEMENTS = 500;
+    size_t displacements_counter = 0;
 
     struct Bucket {
         KeyT key{};
@@ -21,7 +22,7 @@ public:
         bool occupied = false;
     };
 
-    size_t capacity = 1 << 16; // 65536
+    size_t capacity = 1 << 4; // 65536
     std::vector<Bucket> T1;
     std::vector<Bucket> T2;
     size_t size = 0;
@@ -55,8 +56,10 @@ public:
         std::vector<Bucket> old_T2 = std::move(T2);
 
         capacity = new_capacity;
-        T1.assign(capacity, Bucket{});
-        T2.assign(capacity, Bucket{});
+        // T1.assign(capacity, Bucket{});
+        // T2.assign(capacity, Bucket{});
+        T1 = std::vector<Bucket>(capacity);
+        T2 = std::vector<Bucket>(capacity);
         size = 0;
 
         for (auto& b : old_T1) {
@@ -78,26 +81,38 @@ public:
 
     // ---- Core insertion (recursive cuckooing) -----------
     bool placeKey(const KeyT& key, const ValueT& value, size_t depth = 0) {
-        if (depth >= MAX_DISPLACEMENTS)
-            return false; // cycle detected
+        // printf("depth=%zu\n", depth);
+        // printf("size=%zu\n", size);
+
+        
+        // if (depth >= std::max(size_t(1), this->size))
+        //     return false; // cycle detected
+
+        if (displacements_counter >= std::max(size_t(1), this->size)){
+            displacements_counter = 0;
+            return false; // too many displacements, likely cycle
+        }
 
         size_t pos1 = h1(key);
         if (!T1[pos1].occupied) {
             T1[pos1].key = key;
             T1[pos1].value = value;
             T1[pos1].occupied = true;
-            ++size;
+            size++;
+            displacements_counter = 0;
             return true;
         }
 
         if (T1[pos1].key == key) {
             // append to existing
             T1[pos1].value.insert(T1[pos1].value.end(), value.begin(), value.end());
+            displacements_counter = 0;
             return true;
         }
 
         // displace occupant
         Bucket displaced = std::move(T1[pos1]);
+        displacements_counter++;
         T1[pos1].key = key;
         T1[pos1].value = value;
         T1[pos1].occupied = true;
@@ -105,16 +120,19 @@ public:
         size_t pos2 = h2(displaced.key);
         if (!T2[pos2].occupied) {
             T2[pos2] = displaced;
-            ++size;
+            size++;
+            displacements_counter = 0;
             return true;
         }
 
         if (T2[pos2].key == displaced.key) {
             T2[pos2].value.insert(T2[pos2].value.end(), displaced.value.begin(), displaced.value.end());
+            displacements_counter = 0;
             return true;
         }
 
         Bucket displaced2 = std::move(T2[pos2]);
+        displacements_counter++;
         T2[pos2] = displaced;
         return placeKey(displaced2.key, displaced2.value, depth + 1);
     }
