@@ -6,14 +6,12 @@
 #include <stdexcept>
 #include <utility>
 
-
 template <typename KeyT>
 class CuckooHashTable {
 public:
     using ValueT = std::vector<size_t>;
 
     static constexpr double LOAD_FACTOR = 0.5;
-    static constexpr size_t MAX_DISPLACEMENTS = 500;
 
     struct Bucket {
         KeyT key{};
@@ -21,15 +19,17 @@ public:
         bool occupied = false;
     };
 
-    size_t capacity = 1 << 16; // 65536
+    size_t capacity = 1 << 16; 
     std::vector<Bucket> T1;
     std::vector<Bucket> T2;
     size_t size = 0;
 
-    // ---- Constructor ------------------------------------
+    // ---- Constructor 
     CuckooHashTable() : T1(capacity), T2(capacity) {}
 
-    // ---- Hash functions ---------------------------------
+
+
+    // ---- Hash functions 
     inline size_t h1(const KeyT& key) const {
         return std::hash<KeyT>{}(key) & (capacity - 1);
     }
@@ -44,19 +44,21 @@ public:
         return h & (capacity - 1);
     }
 
-    // ---- Helpers ----------------------------------------
+    // ---- Helpers 
     inline bool loadFactorExceeded() const {
         return double(size) / double(2 * capacity) > LOAD_FACTOR;
     }
 
-    // ---- Rehash -----------------------------------------
+    // ---- Rehash 
     void Rehash(size_t new_capacity) {
         std::vector<Bucket> old_T1 = std::move(T1);
         std::vector<Bucket> old_T2 = std::move(T2);
 
         capacity = new_capacity;
-        T1.assign(capacity, Bucket{});
-        T2.assign(capacity, Bucket{});
+        // T1.assign(capacity, Bucket{});
+        // T2.assign(capacity, Bucket{});
+        T1 = std::vector<Bucket>(capacity);
+        T2 = std::vector<Bucket>(capacity);
         size = 0;
 
         for (auto& b : old_T1) {
@@ -74,52 +76,65 @@ public:
         }
     }
 
+    // ---- Core insertion 
+    bool placeKey( KeyT& key, ValueT& value, size_t* displacements_counter = 0) {
 
+        while(*displacements_counter < std::max(size_t(1), this->size)){
+            size_t pos1 = h1(key);
+            if (!T1[pos1].occupied) {
+                T1[pos1].key = key;
+                T1[pos1].value = value;
+                T1[pos1].occupied = true;
+                size++;
+                *displacements_counter = 0;
+                return true;
+            }
 
-    // ---- Core insertion (recursive cuckooing) -----------
-    bool placeKey(const KeyT& key, const ValueT& value, size_t depth = 0) {
-        if (depth >= MAX_DISPLACEMENTS)
-            return false; // cycle detected
+            if (T1[pos1].key == key) {
+                // append to existing
+                T1[pos1].value.insert(T1[pos1].value.end(), value.begin(), value.end());
+                *displacements_counter = 0;
+                return true;
+            }
 
-        size_t pos1 = h1(key);
-        if (!T1[pos1].occupied) {
+            // displace occupant
+            Bucket displaced = std::move(T1[pos1]);
+            size--;
+            (*displacements_counter) ++ ;
             T1[pos1].key = key;
             T1[pos1].value = value;
             T1[pos1].occupied = true;
-            ++size;
-            return true;
-        }
+            size++;
 
-        if (T1[pos1].key == key) {
-            // append to existing
-            T1[pos1].value.insert(T1[pos1].value.end(), value.begin(), value.end());
-            return true;
-        }
+            size_t pos2 = h2(displaced.key);
+            if (!T2[pos2].occupied) {
+                T2[pos2] = displaced;
+                size++;
+                *displacements_counter = 0;
+                return true;
+            }
 
-        // displace occupant
-        Bucket displaced = std::move(T1[pos1]);
-        T1[pos1].key = key;
-        T1[pos1].value = value;
-        T1[pos1].occupied = true;
+            if (T2[pos2].key == displaced.key) {
+                T2[pos2].value.insert(T2[pos2].value.end(), displaced.value.begin(), displaced.value.end());
+                *displacements_counter = 0;
+                return true;
+            }
 
-        size_t pos2 = h2(displaced.key);
-        if (!T2[pos2].occupied) {
+            Bucket displaced2 = std::move(T2[pos2]);
+            size--;
+            (*displacements_counter) ++ ;
             T2[pos2] = displaced;
-            ++size;
-            return true;
+            size--;
+
+            key = displaced2.key;
+            value = displaced2.value;
         }
+            
+            *displacements_counter = 0;
+            return false;
+    }    
 
-        if (T2[pos2].key == displaced.key) {
-            T2[pos2].value.insert(T2[pos2].value.end(), displaced.value.begin(), displaced.value.end());
-            return true;
-        }
-
-        Bucket displaced2 = std::move(T2[pos2]);
-        T2[pos2] = displaced;
-        return placeKey(displaced2.key, displaced2.value, depth + 1);
-    }
-
-    // ---- Public Insert ----------------------------------
+    // ---- Public Insert 
     void Insert(const KeyT& key, size_t idx) {
         ValueT val{idx};
 
@@ -132,13 +147,18 @@ public:
         if (loadFactorExceeded())
             Rehash(capacity * 2);
 
-        if (!placeKey(key, val)) {
+        // Keep trying until it succeeds
+        size_t counter = 0;
+        KeyT tmp_key = key;
+        ValueT tmp_val = val;
+        while (!placeKey(tmp_key, tmp_val, &counter)) {
+            // printf("Rehashing...\n");
             Rehash(capacity * 2);
-            Insert(key, idx);
+            counter = 0;
         }
     }
 
-    // ---- Search -----------------------------------------
+    // ---- Search
     const ValueT* Search(const KeyT& key) const {
         size_t pos1 = h1(key);
         if (T1[pos1].occupied && T1[pos1].key == key)
@@ -151,7 +171,7 @@ public:
         return nullptr;
     }
 
-    // ---- Remove -----------------------------------------
+    // ---- Remove 
     bool Remove(const KeyT& key) {
         size_t pos1 = h1(key);
         if (T1[pos1].occupied && T1[pos1].key == key) {
@@ -170,10 +190,11 @@ public:
         return false;
     }
 
-    // ---- Info -------------------------------------------
+    // ---- Info
     double LoadFactor() const { return double(size) / double(2 * capacity); }
     size_t Size() const { return size; }
     size_t Capacity() const { return 2 * capacity; }
 
-
 };
+
+
