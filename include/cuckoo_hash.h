@@ -14,7 +14,7 @@ public:
 
     static constexpr double LOAD_FACTOR = 0.5;
     // static constexpr size_t MAX_DISPLACEMENTS = 500;
-    size_t displacements_counter = 0;
+    // size_t displacements_counter = 0;
 
     struct Bucket {
         KeyT key{};
@@ -22,21 +22,30 @@ public:
         bool occupied = false;
     };
 
-    size_t capacity = 1 << 4; // 65536
+    size_t capacity = 1 << 16; 
     std::vector<Bucket> T1;
     std::vector<Bucket> T2;
     size_t size = 0;
 
+    uint64_t seed1;
+    uint64_t seed2;
+
+    static uint64_t random_seed() {
+        static std::mt19937_64 rng(std::random_device{}());
+        return rng();
+    }
+
     // ---- Constructor ------------------------------------
     CuckooHashTable() : T1(capacity), T2(capacity) {}
 
-    // ---- Hash functions ---------------------------------
+      // ---- Hash functions ---------------------------------
     inline size_t h1(const KeyT& key) const {
-        return std::hash<KeyT>{}(key) & (capacity - 1);
+        size_t h = std::hash<KeyT>{}(key) ^ seed1;
+        return h & (capacity - 1);
     }
 
     inline size_t h2(const KeyT& key) const {
-        size_t h = std::hash<KeyT>{}(key);
+        size_t h = std::hash<KeyT>{}(key) ^ seed2;
         h ^= (h >> 17);
         h *= 0xed5ad4bbU;
         h ^= (h >> 11);
@@ -50,37 +59,35 @@ public:
         return double(size) / double(2 * capacity) > LOAD_FACTOR;
     }
 
-    // ---- Rehash -----------------------------------------
-    void Rehash(size_t new_capacity) {
+     // ---- Rehash -----------------------------------------
+    void Rehash(size_t new_capacity, bool reseed = false) {
         std::vector<Bucket> old_T1 = std::move(T1);
         std::vector<Bucket> old_T2 = std::move(T2);
 
+        if (reseed) {
+            seed1 = random_seed();
+            seed2 = random_seed();
+        }
+
         capacity = new_capacity;
-        // T1.assign(capacity, Bucket{});
-        // T2.assign(capacity, Bucket{});
-        T1 = std::vector<Bucket>(capacity);
-        T2 = std::vector<Bucket>(capacity);
+        T1.assign(capacity, Bucket{});
+        T2.assign(capacity, Bucket{});
         size = 0;
 
-        for (auto& b : old_T1) {
-            if (b.occupied) {
+        for (auto& b : old_T1)
+            if (b.occupied)
                 for (auto idx : b.value)
                     Insert(b.key, idx);
-            }
-        }
 
-        for (auto& b : old_T2) {
-            if (b.occupied) {
+        for (auto& b : old_T2)
+            if (b.occupied)
                 for (auto idx : b.value)
                     Insert(b.key, idx);
-            }
-        }
     }
 
 
-
     // ---- Core insertion (recursive cuckooing) -----------
-    bool placeKey(const KeyT& key, const ValueT& value, size_t depth = 0) {
+    bool placeKey(const KeyT& key, const ValueT& value, size_t displacements_counter = 0) {
         // printf("depth=%zu\n", depth);
         // printf("size=%zu\n", size);
 
@@ -134,7 +141,7 @@ public:
         Bucket displaced2 = std::move(T2[pos2]);
         displacements_counter++;
         T2[pos2] = displaced;
-        return placeKey(displaced2.key, displaced2.value, depth + 1);
+        return placeKey(displaced2.key, displaced2.value, displacements_counter);
     }
 
     // ---- Public Insert ----------------------------------
@@ -151,6 +158,7 @@ public:
             Rehash(capacity * 2);
 
         if (!placeKey(key, val)) {
+            printf("Rehashing...\n");
             Rehash(capacity * 2);
             Insert(key, idx);
         }
