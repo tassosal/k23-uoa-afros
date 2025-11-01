@@ -3,6 +3,7 @@
 #include <table.h>
 #include "../include/robin_hood_hash.h"
 #include "../include/hopscotch_hash.h"
+#include "../include/cuckoo_hash.h"
 
 namespace Contest {
 
@@ -23,7 +24,8 @@ struct JoinAlgorithm {
         namespace views = ranges::views;
         // std::unordered_map<T, std::vector<size_t>> hash_table;
         // RobinHoodHashTable<T> hash_table;
-        HopscotchHashTable<T> hash_table;
+        // HopscotchHashTable<T> hash_table;
+        CuckooHashTable<T> hash_table;
 
         if (build_left) {
             for (auto&& [idx, record]: left | views::enumerate) {
@@ -38,6 +40,7 @@ struct JoinAlgorithm {
                             // }
 
                             // hash_table.insert(key, idx);
+                            // hash_table.Insert(key, idx);
                             hash_table.Insert(key, idx);
                         } else if constexpr (not std::is_same_v<Tk, std::monostate>) {
                             throw std::runtime_error("wrong type of field");
@@ -92,6 +95,7 @@ struct JoinAlgorithm {
                             // }
 
                             // hash_table.insert(key, idx);
+                            // hash_table.Insert(key, idx);
                             hash_table.Insert(key, idx);
                         } else if constexpr (not std::is_same_v<Tk, std::monostate>) {
                             throw std::runtime_error("wrong type of field");
