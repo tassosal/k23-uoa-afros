@@ -376,15 +376,11 @@ TEST_CASE("3-way join", "[join]") {
     REQUIRE(result_table.table() == ground_truth);
 }
 
-
-
-
 //////////////////////////// MY UNIT-TESTS ///////////////////////////////
 
-
-
-
 // Robin Hood Unit-Tests //
+
+#pragma region Robinhood
 
 // Test basic insertion and retrieval with integer keys, forcing hash collisions
 TEST_CASE("Insert and lookup integers", "[robinhood]") {
@@ -595,34 +591,40 @@ TEST_CASE("Sequential collisions", "[robinhood]") {
     REQUIRE((*res9)[0] == 300);
 }
 
+#pragma endregion
 
 
 // Hopscotch Hash Unit-Tests //
 
+#pragma region Hopscotch
 
-
+// Test basic insertion and lookup functionality of the Hopscotch hash table
 TEST_CASE("Basic insertion and lookup", "[hopscotch]") {
     HopscotchHashTable<int> table;
-    table.Insert(42, 100);
-    table.Insert(13, 200);
+    table.Insert(42, 100);   // Insert key 42 with value 100
+    table.Insert(13, 200);   // Insert key 13 with value 200
 
+    // Search for key 42 and check that it exists and holds the correct value
     auto* res42 = table.Search(42);
     REQUIRE(res42 != nullptr);
     REQUIRE(res42->size() == 1);
     REQUIRE((*res42)[0] == 100);
 
+    // Search for key 13 and check that it exists and holds the correct value
     auto* res13 = table.Search(13);
     REQUIRE(res13 != nullptr);
     REQUIRE(res13->size() == 1);
     REQUIRE((*res13)[0] == 200);
 }
 
+// Test behavior when inserting duplicate keys (same key, multiple values)
 TEST_CASE("Duplicate key appends new index", "[hopscotch]") {
     HopscotchHashTable<int> table;
     table.Insert(99, 1);
     table.Insert(99, 2);
     table.Insert(99, 3);
 
+    // All values should be stored under the same key (in insertion order)
     auto* res = table.Search(99);
     REQUIRE(res != nullptr);
     REQUIRE(res->size() == 3);
@@ -631,16 +633,19 @@ TEST_CASE("Duplicate key appends new index", "[hopscotch]") {
     REQUIRE((*res)[2] == 3);
 }
 
+// Test handling of collisions within the same neighborhood (local clustering)
 TEST_CASE("Sequential collisions in the same neighborhood", "[hopscotch]") {
     HopscotchHashTable<int> table;
-    // Keys that will hash to same bucket modulo capacity (simulate dense region)
-    size_t base = 4; // small capacity to force neighborhood clustering
-    table.capacity = 32; // reduce to test movement logic easily
+    // Manually control capacity to create predictable collisions
+    size_t base = 4; // unused, but illustrates test intention
+    table.capacity = 32; // small capacity to easily force neighborhood grouping
 
+    // These keys all hash to the same bucket (mod 32)
     table.Insert(1, 100);
     table.Insert(33, 200);  // 33 % 32 == 1 % 32
     table.Insert(65, 300);  // 65 % 32 == 1 % 32
 
+    // Verify that all colliding keys are still correctly retrievable
     auto* res1 = table.Search(1);
     REQUIRE(res1 != nullptr);
     REQUIRE((*res1)[0] == 100);
@@ -654,23 +659,29 @@ TEST_CASE("Sequential collisions in the same neighborhood", "[hopscotch]") {
     REQUIRE((*res65)[0] == 300);
 }
 
+// Test searching for a key that does not exist
 TEST_CASE("Search for missing key returns nullptr", "[hopscotch]") {
     HopscotchHashTable<int> table;
     table.Insert(10, 1);
     table.Insert(20, 2);
+    // Search for a key that hasn't been inserted should return nullptr
     auto* res = table.Search(999);
     REQUIRE(res == nullptr);
 }
 
+// Test that rehashing occurs properly and data is preserved
 TEST_CASE("Rehash triggers correctly and preserves data", "[hopscotch]") {
     HopscotchHashTable<int> table;
-    table.capacity = 8; // Force smaller to trigger rehash quickly
+    table.capacity = 8; // Start small to trigger rehash sooner
 
+    // Insert more items than the initial capacity to trigger a rehash
     for (int i = 0; i < 10; ++i)
         table.Insert(i, i * 10);
 
-    REQUIRE(table.capacity >= 16); // Rehash should have doubled capacity
+    // Capacity should have increased (typically doubled)
+    REQUIRE(table.capacity >= 16);
 
+    // Ensure all inserted items are still retrievable after rehash
     for (int i = 0; i < 10; ++i) {
         auto* res = table.Search(i);
         REQUIRE(res != nullptr);
@@ -678,17 +689,18 @@ TEST_CASE("Rehash triggers correctly and preserves data", "[hopscotch]") {
     }
 }
 
+// Test that inserting items beyond the hop range forces a rehash
 TEST_CASE("Insert beyond HOP_RANGE forces rehash", "[hopscotch]") {
     HopscotchHashTable<int> table;
     table.capacity = 32;
 
-    // Fill one neighborhood entirely to force relocation or rehash
+    // Fill an entire neighborhood to test relocation logic and rehash triggering
     size_t home = 7;
     for (int i = 0; i < HopscotchHashTable<int>::HOP_RANGE + 2; ++i) {
         table.Insert(home * 100 + i, i);
     }
 
-    // We should still find every inserted key
+    // All inserted keys should still be accessible after any rehash/relocation
     for (int i = 0; i < HopscotchHashTable<int>::HOP_RANGE + 2; ++i) {
         auto* res = table.Search(home * 100 + i);
         REQUIRE(res != nullptr);
@@ -696,30 +708,36 @@ TEST_CASE("Insert beyond HOP_RANGE forces rehash", "[hopscotch]") {
     }
 }
 
+// Test internal consistency of neighborhood bit operations and offset tracking
 TEST_CASE("updateNextMoveOffset and neighborhood bits consistency", "[hopscotch]") {
     HopscotchHashTable<int> table;
 
     size_t i = 0;
+    // Set bits and verify that the next_move_offset updates correctly
     table.setNeighborhoodBit(i, 2, true);
     table.setNeighborhoodBit(i, 5, true);
     REQUIRE(table.buckets[i].next_move_offset == 2);
 
+    // Clear a bit and check offset recalculates to next active bit
     table.setNeighborhoodBit(i, 2, false);
     REQUIRE(table.buckets[i].next_move_offset == 5);
 
+    // Clear remaining bit and check offset resets to -1 (no active bits)
     table.setNeighborhoodBit(i, 5, false);
     REQUIRE(table.buckets[i].next_move_offset == -1);
 }
 
+// Test that rehash preserves keys with multiple stored indices
 TEST_CASE("Rehash reinserts keys with multiple indices", "[hopscotch]") {
     HopscotchHashTable<int> table;
     table.capacity = 8;
 
+    // Insert duplicate keys with multiple associated values
     table.Insert(7, 100);
-    table.Insert(7, 200); // same key, multiple rows
+    table.Insert(7, 200);
     REQUIRE(table.Search(7)->size() == 2);
 
-    // Trigger rehash
+    // Force a manual rehash and verify data integrity
     table.Rehash(16);
 
     auto* res = table.Search(7);
@@ -729,97 +747,106 @@ TEST_CASE("Rehash reinserts keys with multiple indices", "[hopscotch]") {
     REQUIRE((*res)[1] == 200);
 }
 
+// Test that index wrapping works correctly with power-of-two capacities
 TEST_CASE("idx() wraps correctly with power-of-two capacity", "[hopscotch]") {
     HopscotchHashTable<int> table;
     table.capacity = 8;
 
+    // idx() should correctly apply modulo (bitmask) wrapping
     REQUIRE(table.idx(9) == 1);
     REQUIRE(table.idx(15) == 7);
     REQUIRE(table.idx(16) == 0);
 }
 
-
+#pragma endregion
 
 
 // Cuckoo hash unit-tests //
 
+#pragma region Cuckoo
 
-
-TEST_CASE("Insert and Search work correctly", "[cuckoo]") {
+// Test the correctness of insertion and search operations in the Cuckoo hash table
+TEST_CASE("Insert and Search work correctly", "[cuckoo]") { 
     CuckooHashTable<int> table;
 
+    // Test inserting a single key-value pair
     SECTION("Insert single element") {
-        table.Insert(42, 0);
-        auto* val = table.Search(42);
-        REQUIRE(val != nullptr);
-        REQUIRE(val->size() == 1);
-        REQUIRE((*val)[0] == 0);
+        table.Insert(42, 0);           // Insert one key-value pair
+        auto* val = table.Search(42);  // Search for the inserted key
+        REQUIRE(val != nullptr);       // Key should be found
+        REQUIRE(val->size() == 1);     // Only one value stored under this key
+        REQUIRE((*val)[0] == 0);       // Value should match the inserted value
     }
 
+    // Test inserting multiple values for the same key
     SECTION("Insert multiple indices for same key") {
         table.Insert(7, 1);
         table.Insert(7, 2);
         table.Insert(7, 3);
 
-        auto* val = table.Search(7);
+        auto* val = table.Search(7);   // Search for key with multiple entries
         REQUIRE(val != nullptr);
-        REQUIRE(val->size() == 3);
+        REQUIRE(val->size() == 3);     // Three values expected for same key
         REQUIRE((*val)[0] == 1);
         REQUIRE((*val)[1] == 2);
         REQUIRE((*val)[2] == 3);
     }
 
+    // Test searching for a missing key
     SECTION("Search for non-existent key returns nullptr") {
-        REQUIRE(table.Search(123) == nullptr);
+        REQUIRE(table.Search(123) == nullptr);  // Should not be found
     }
 }
 
+// Test removing elements and verifying proper table updates
 TEST_CASE("Remove works correctly", "[cuckoo]") {
     CuckooHashTable<int> table;
     table.Insert(5, 10);
     table.Insert(6, 11);
 
-    REQUIRE(table.Remove(5) == true);
-    REQUIRE(table.Search(5) == nullptr);
-    REQUIRE(table.Size() == 1);
+    REQUIRE(table.Remove(5) == true);     // Removing existing key should succeed
+    REQUIRE(table.Search(5) == nullptr);  // Key should no longer exist
+    REQUIRE(table.Size() == 1);           // One element should remain
 
-    REQUIRE(table.Remove(6) == true);
-    REQUIRE(table.Search(6) == nullptr);
-    REQUIRE(table.Size() == 0);
+    REQUIRE(table.Remove(6) == true);     // Remove the remaining element
+    REQUIRE(table.Search(6) == nullptr);  // Confirm removal
+    REQUIRE(table.Size() == 0);           // Table should now be empty
 
-    REQUIRE(table.Remove(42) == false); // removing non-existent key
+    REQUIRE(table.Remove(42) == false);   // Attempting to remove a non-existent key should fail
 }
 
+// Test correct computation of the table's load factor
 TEST_CASE("LoadFactor calculates correctly", "[cuckoo]") {
     CuckooHashTable<int> table;
-    REQUIRE(table.LoadFactor() == 0.0);
+    REQUIRE(table.LoadFactor() == 0.0);   // Initially, table is empty
 
-    table.Insert(1, 0);
-    REQUIRE(table.LoadFactor() > 0.0);
-    REQUIRE(table.LoadFactor() <= CuckooHashTable<int>::LOAD_FACTOR);
+    table.Insert(1, 0);                   // Insert one element
+    REQUIRE(table.LoadFactor() > 0.0);    // Load factor should now be positive
+    REQUIRE(table.LoadFactor() <= CuckooHashTable<int>::LOAD_FACTOR);  // Should not exceed the threshold
 }
 
+// Test collision handling and cuckoo displacement logic
 TEST_CASE("Cuckoo handles collisions and displacement", "[cuckoo]") {
     CuckooHashTable<int> table;
     
-    // Force a collision by mocking the hash functions
-    // For simplicity, assume table.capacity = 8
+    // Simulate a small table to easily cause collisions
     table.capacity = 8;
     table.T1.assign(8, typename CuckooHashTable<int>::Bucket{});
     table.T2.assign(8, typename CuckooHashTable<int>::Bucket{});
 
     table.Insert(1, 100);
-    table.Insert(9, 200); // likely collides with 1 in h1 table
+    table.Insert(9, 200);  // Likely to collide with 1 in the same hash bucket
 
     auto* val1 = table.Search(1);
     auto* val2 = table.Search(9);
 
-    REQUIRE(val1 != nullptr);
+    REQUIRE(val1 != nullptr);          // Both keys should still be retrievable
     REQUIRE(val2 != nullptr);
-    REQUIRE((*val1)[0] == 100);
+    REQUIRE((*val1)[0] == 100);        // Values must match inserted data
     REQUIRE((*val2)[0] == 200);
 }
 
+// Test that removing and reinserting a key works properly
 TEST_CASE("Remove and reinsert key preserves values", "[cuckoo][edge]") {
     CuckooHashTable<int> table;
     table.capacity = 4;
@@ -829,16 +856,17 @@ TEST_CASE("Remove and reinsert key preserves values", "[cuckoo][edge]") {
     table.Insert(1, 10);
     table.Insert(2, 20);
 
-    REQUIRE(table.Remove(1) == true);
-    REQUIRE(table.Search(1) == nullptr);
+    REQUIRE(table.Remove(1) == true);   // Remove a key
+    REQUIRE(table.Search(1) == nullptr); // Ensure it's gone
 
-    table.Insert(1, 30);
+    table.Insert(1, 30);                // Reinsert with a new value
     auto* val = table.Search(1);
     REQUIRE(val != nullptr);
-    REQUIRE(val->size() == 1);
-    REQUIRE((*val)[0] == 30);
+    REQUIRE(val->size() == 1);          // Only one value (old data gone)
+    REQUIRE((*val)[0] == 30);           // Confirm new value stored correctly
 }
 
+// Test accumulation of multiple values for the same key
 TEST_CASE("Duplicate keys accumulate values correctly", "[cuckoo][edge]") {
     CuckooHashTable<int> table;
 
@@ -848,84 +876,86 @@ TEST_CASE("Duplicate keys accumulate values correctly", "[cuckoo][edge]") {
 
     auto* val = table.Search(7);
     REQUIRE(val != nullptr);
-    REQUIRE(val->size() == 3);
+    REQUIRE(val->size() == 3);          // All three inserts should be present
     REQUIRE((*val)[0] == 1);
     REQUIRE((*val)[1] == 2);
     REQUIRE((*val)[2] == 3);
 }
 
+// Test that the table preserves all data after multiple rehash operations
 TEST_CASE("Table maintains values after multiple rehashes", "[cuckoo][edge]") {
     CuckooHashTable<int> table;
     table.capacity = 4;
     table.T1.assign(table.capacity, {});
     table.T2.assign(table.capacity, {});
 
-    // Insert enough elements to trigger multiple rehashes
+    // Insert enough elements to force several rehashes
     for (int i = 0; i < 20; ++i) {
-        table.Insert(i, i*10);
+        table.Insert(i, i * 10);
     }
 
-    // Verify all inserted values are present
+    // Ensure every key-value pair survived all rehashes
     for (int i = 0; i < 20; ++i) {
         auto* val = table.Search(i);
         REQUIRE(val != nullptr);
-        REQUIRE((*val)[0] == i*10);
+        REQUIRE((*val)[0] == i * 10);
     }
 }
 
+// Test cuckoo displacement logic between tables T1 and T2
 TEST_CASE("Displacement between T1 and T2 works", "[cuckoo][edge]") {
     CuckooHashTable<int> table;
     table.capacity = 4;
     table.T1.assign(table.capacity, {});
     table.T2.assign(table.capacity, {});
 
-    // Insert keys designed to collide and displace each other
+    // Insert keys that may trigger displacement between T1 and T2
     table.Insert(1, 10);
     table.Insert(5, 50);
     table.Insert(9, 90);
     table.Insert(13, 130);
 
-    // All keys must be present
-    for (int k : {1,5,9,13}) {
+    // Verify that all keys remain retrievable after displacement
+    for (int k : {1, 5, 9, 13}) {
         auto* val = table.Search(k);
         REQUIRE(val != nullptr);
     }
 }
 
+// Test that insertion can cause a displacement loop and trigger rehashing
 TEST_CASE("Insert causes displacement circle and triggers rehash", "[cuckoo][edge][circle]") {
     CuckooHashTable<int> table;
 
-    // Small capacity to make circle easier
+    // Small capacity increases likelihood of a displacement loop
     table.capacity = 4;
     table.T1.assign(table.capacity, {});
     table.T2.assign(table.capacity, {});
 
     size_t old_capacity = table.capacity;
 
-    // Force all keys to collide in T1 and T2
-    // We'll do this by inserting keys that naturally hash to same positions,
-    // but for simplicity, we just pick numbers likely to collide in a tiny table.
-    // Insert multiple keys to fill T1/T2 positions
+    // Fill the table with many colliding keys
     for (int i = 1; i <= 10; ++i) {
         table.Insert(i, i * 10);
     }
 
-    // Now insert a key that will cause a displacement loop
-    // Because T1[?] and T2[?] are full and we have many collisions
+    // Insert a key that will create a displacement circle
+    // This should force a rehash to break the loop
     table.Insert(999, 9999);
 
-    // The table should have rehashed
+    // Confirm that a rehash occurred (capacity increased)
     REQUIRE(table.capacity > old_capacity);
 
-    // The new key must exist
+    // New key must be successfully inserted
     auto* val = table.Search(999);
     REQUIRE(val != nullptr);
     REQUIRE((*val)[0] == 9999);
 
-    // Optional: check that all previous keys are still present
+    // Verify that all previously inserted keys are still present after rehash
     for (int i = 1; i <= 10; ++i) {
         auto* v = table.Search(i);
         REQUIRE(v != nullptr);
-        REQUIRE((*v)[0] == i*10);
+        REQUIRE((*v)[0] == i * 10);
     }
 }
+
+#pragma endregion
