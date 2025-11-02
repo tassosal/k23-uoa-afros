@@ -11,7 +11,7 @@ template <typename KeyT>
 class HopscotchHashTable {
 public:
     static constexpr size_t HOP_RANGE = 16;
-    static constexpr double LOAD_FACTOR = 0.53;
+    static constexpr double LOAD_FACTOR = 0.5;          // Defined at 50% for better runtime
 
     struct Bucket {
         KeyT key{};
@@ -26,7 +26,7 @@ public:
     std::vector<Bucket> buckets = std::vector<Bucket>(capacity);
     size_t size = 0;
 
-    // --- Helpers ----------------------------------------------------
+    // Helpers
 
     inline size_t hash_value(const KeyT& key) const {
         return std::hash<KeyT>{}(key);
@@ -64,7 +64,7 @@ public:
         }
     }
 
-    // --- Core insertion into target bucket --------------------------
+    // Core insertion into target bucket
 
     void insertInBucket(size_t home_bucket, size_t target_bucket, const KeyT& key, size_t hash, size_t row_idx) {
         size_t offset = idx(target_bucket + capacity - home_bucket);
@@ -81,7 +81,7 @@ public:
         ++size;
     }
 
-    // --- Rehash logic -----------------------------------------------
+    // Rehash logic 
 
     void Rehash(size_t new_capacity) {
         std::vector<Bucket> old_buckets = std::move(buckets);
@@ -97,7 +97,7 @@ public:
         }
     }
 
-    // --- Main insert ------------------------------------------------
+    // Main insert 
 
     void Insert(const KeyT& key, size_t row_idx) {
         if (double(size) / double(capacity) > LOAD_FACTOR) {
@@ -170,7 +170,7 @@ public:
         insertInBucket(home_bucket, idx(free_bucket), key, hash, row_idx);
     }
 
-    // --- Search -----------------------------------------------------
+    // Search 
 
     std::vector<size_t>* Search(const KeyT& key) {
         size_t hash = hash_value(key);

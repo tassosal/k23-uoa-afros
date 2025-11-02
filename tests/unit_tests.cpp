@@ -4,6 +4,10 @@
 #include <plan.h>
 #include "../include/robin_hood_hash.h"
 #include "../include/hopscotch_hash.h"
+#include "../include/cuckoo_hash.h"
+#include <set>
+#include <string>
+#include <unordered_set>
 
 void sort(std::vector<std::vector<Data>>& table) {
     std::sort(table.begin(), table.end());
@@ -372,9 +376,15 @@ TEST_CASE("3-way join", "[join]") {
     REQUIRE(result_table.table() == ground_truth);
 }
 
+
+
+
 //////////////////////////// MY UNIT-TESTS ///////////////////////////////
 
-// Robin Hood Unit-Tests
+
+
+
+// Robin Hood Unit-Tests //
 
 // Test basic insertion and retrieval with integer keys, forcing hash collisions
 TEST_CASE("Insert and lookup integers", "[robinhood]") {
@@ -509,7 +519,7 @@ TEST_CASE("Insert 50 colliding keys into table of size 16", "[robinhood]") {
     // Check last inserted key
     auto* last = table.lookup(49 * 16);
     
-    // Checking resizes
+    // This depends on whether your table resizes or not
     if (last != nullptr) {
         INFO("Last key stored successfully");
     } else {
@@ -586,7 +596,10 @@ TEST_CASE("Sequential collisions", "[robinhood]") {
 }
 
 
+
 // Hopscotch Hash Unit-Tests //
+
+
 
 TEST_CASE("Basic insertion and lookup", "[hopscotch]") {
     HopscotchHashTable<int> table;
@@ -723,4 +736,196 @@ TEST_CASE("idx() wraps correctly with power-of-two capacity", "[hopscotch]") {
     REQUIRE(table.idx(9) == 1);
     REQUIRE(table.idx(15) == 7);
     REQUIRE(table.idx(16) == 0);
+}
+
+
+
+
+// Cuckoo hash unit-tests //
+
+
+
+TEST_CASE("Insert and Search work correctly", "[cuckoo]") {
+    CuckooHashTable<int> table;
+
+    SECTION("Insert single element") {
+        table.Insert(42, 0);
+        auto* val = table.Search(42);
+        REQUIRE(val != nullptr);
+        REQUIRE(val->size() == 1);
+        REQUIRE((*val)[0] == 0);
+    }
+
+    SECTION("Insert multiple indices for same key") {
+        table.Insert(7, 1);
+        table.Insert(7, 2);
+        table.Insert(7, 3);
+
+        auto* val = table.Search(7);
+        REQUIRE(val != nullptr);
+        REQUIRE(val->size() == 3);
+        REQUIRE((*val)[0] == 1);
+        REQUIRE((*val)[1] == 2);
+        REQUIRE((*val)[2] == 3);
+    }
+
+    SECTION("Search for non-existent key returns nullptr") {
+        REQUIRE(table.Search(123) == nullptr);
+    }
+}
+
+TEST_CASE("Remove works correctly", "[cuckoo]") {
+    CuckooHashTable<int> table;
+    table.Insert(5, 10);
+    table.Insert(6, 11);
+
+    REQUIRE(table.Remove(5) == true);
+    REQUIRE(table.Search(5) == nullptr);
+    REQUIRE(table.Size() == 1);
+
+    REQUIRE(table.Remove(6) == true);
+    REQUIRE(table.Search(6) == nullptr);
+    REQUIRE(table.Size() == 0);
+
+    REQUIRE(table.Remove(42) == false); // removing non-existent key
+}
+
+TEST_CASE("LoadFactor calculates correctly", "[cuckoo]") {
+    CuckooHashTable<int> table;
+    REQUIRE(table.LoadFactor() == 0.0);
+
+    table.Insert(1, 0);
+    REQUIRE(table.LoadFactor() > 0.0);
+    REQUIRE(table.LoadFactor() <= CuckooHashTable<int>::LOAD_FACTOR);
+}
+
+TEST_CASE("Cuckoo handles collisions and displacement", "[cuckoo]") {
+    CuckooHashTable<int> table;
+    
+    // Force a collision by mocking the hash functions
+    // For simplicity, assume table.capacity = 8
+    table.capacity = 8;
+    table.T1.assign(8, typename CuckooHashTable<int>::Bucket{});
+    table.T2.assign(8, typename CuckooHashTable<int>::Bucket{});
+
+    table.Insert(1, 100);
+    table.Insert(9, 200); // likely collides with 1 in h1 table
+
+    auto* val1 = table.Search(1);
+    auto* val2 = table.Search(9);
+
+    REQUIRE(val1 != nullptr);
+    REQUIRE(val2 != nullptr);
+    REQUIRE((*val1)[0] == 100);
+    REQUIRE((*val2)[0] == 200);
+}
+
+TEST_CASE("Remove and reinsert key preserves values", "[cuckoo][edge]") {
+    CuckooHashTable<int> table;
+    table.capacity = 4;
+    table.T1.assign(table.capacity, {});
+    table.T2.assign(table.capacity, {});
+
+    table.Insert(1, 10);
+    table.Insert(2, 20);
+
+    REQUIRE(table.Remove(1) == true);
+    REQUIRE(table.Search(1) == nullptr);
+
+    table.Insert(1, 30);
+    auto* val = table.Search(1);
+    REQUIRE(val != nullptr);
+    REQUIRE(val->size() == 1);
+    REQUIRE((*val)[0] == 30);
+}
+
+TEST_CASE("Duplicate keys accumulate values correctly", "[cuckoo][edge]") {
+    CuckooHashTable<int> table;
+
+    table.Insert(7, 1);
+    table.Insert(7, 2);
+    table.Insert(7, 3);
+
+    auto* val = table.Search(7);
+    REQUIRE(val != nullptr);
+    REQUIRE(val->size() == 3);
+    REQUIRE((*val)[0] == 1);
+    REQUIRE((*val)[1] == 2);
+    REQUIRE((*val)[2] == 3);
+}
+
+TEST_CASE("Table maintains values after multiple rehashes", "[cuckoo][edge]") {
+    CuckooHashTable<int> table;
+    table.capacity = 4;
+    table.T1.assign(table.capacity, {});
+    table.T2.assign(table.capacity, {});
+
+    // Insert enough elements to trigger multiple rehashes
+    for (int i = 0; i < 20; ++i) {
+        table.Insert(i, i*10);
+    }
+
+    // Verify all inserted values are present
+    for (int i = 0; i < 20; ++i) {
+        auto* val = table.Search(i);
+        REQUIRE(val != nullptr);
+        REQUIRE((*val)[0] == i*10);
+    }
+}
+
+TEST_CASE("Displacement between T1 and T2 works", "[cuckoo][edge]") {
+    CuckooHashTable<int> table;
+    table.capacity = 4;
+    table.T1.assign(table.capacity, {});
+    table.T2.assign(table.capacity, {});
+
+    // Insert keys designed to collide and displace each other
+    table.Insert(1, 10);
+    table.Insert(5, 50);
+    table.Insert(9, 90);
+    table.Insert(13, 130);
+
+    // All keys must be present
+    for (int k : {1,5,9,13}) {
+        auto* val = table.Search(k);
+        REQUIRE(val != nullptr);
+    }
+}
+
+TEST_CASE("Insert causes displacement circle and triggers rehash", "[cuckoo][edge][circle]") {
+    CuckooHashTable<int> table;
+
+    // Small capacity to make circle easier
+    table.capacity = 4;
+    table.T1.assign(table.capacity, {});
+    table.T2.assign(table.capacity, {});
+
+    size_t old_capacity = table.capacity;
+
+    // Force all keys to collide in T1 and T2
+    // We'll do this by inserting keys that naturally hash to same positions,
+    // but for simplicity, we just pick numbers likely to collide in a tiny table.
+    // Insert multiple keys to fill T1/T2 positions
+    for (int i = 1; i <= 10; ++i) {
+        table.Insert(i, i * 10);
+    }
+
+    // Now insert a key that will cause a displacement loop
+    // Because T1[?] and T2[?] are full and we have many collisions
+    table.Insert(999, 9999);
+
+    // The table should have rehashed
+    REQUIRE(table.capacity > old_capacity);
+
+    // The new key must exist
+    auto* val = table.Search(999);
+    REQUIRE(val != nullptr);
+    REQUIRE((*val)[0] == 9999);
+
+    // Optional: check that all previous keys are still present
+    for (int i = 1; i <= 10; ++i) {
+        auto* v = table.Search(i);
+        REQUIRE(v != nullptr);
+        REQUIRE((*v)[0] == i*10);
+    }
 }

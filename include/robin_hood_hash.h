@@ -117,11 +117,11 @@ private:
     }
 
     // Rehash trigger and process
-    // When load factor exceeds 0.53, doubles capacity and reinserts all entries.
+    // When load factor exceeds 0.5, doubles capacity and reinserts all entries.
     // Ensures good runtime and avoids long probe sequences.
     inline void trigger_rehash() {
         // Check if current load factor exceeds threshold
-        if (size_ < capacity_ * 0.53) return;
+        if (size_ < capacity_ * 0.5) return;
 
         size_t new_capacity = capacity_ * 2;
         std::vector<Bucket> new_table(new_capacity);
