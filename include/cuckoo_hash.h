@@ -3,39 +3,39 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
-#include <stdexcept>
 #include <utility>
+#include <stdexcept>
+
+using namespace std;
 
 template <typename KeyT>
 class CuckooHashTable {
 public:
-    using ValueT = std::vector<size_t>;
-
     static constexpr double LOAD_FACTOR = 0.5;
 
+    // Each bucket stores a key and all its row indices
     struct Bucket {
         KeyT key{};
-        ValueT value{};
+        vector<size_t> indices;
         bool occupied = false;
     };
 
-    size_t capacity = 1 << 16; 
-    std::vector<Bucket> T1;
-    std::vector<Bucket> T2;
-    size_t size = 0;
+    size_t capacity = 1 << 16;  // initial power-of-two capacity
+    vector<Bucket> Table1;      // first hash table
+    vector<Bucket> Table2;      // second hash table
+    size_t size = 0;            // total number of occupied buckets
 
-    // Constructor 
-    CuckooHashTable() : T1(capacity), T2(capacity) {}
+    // Default constructor initializes both tables
+    CuckooHashTable() : Table1(capacity), Table2(capacity) {}
 
-
-
-    // Hash functions 
+    // Primary hash
     inline size_t h1(const KeyT& key) const {
-        return std::hash<KeyT>{}(key) & (capacity - 1);
+        return hash<KeyT>{}(key) & (capacity - 1);
     }
 
+    // Secondary hash (uses different mixing)
     inline size_t h2(const KeyT& key) const {
-        size_t h = std::hash<KeyT>{}(key);
+        size_t h = hash<KeyT>{}(key);
         h ^= (h >> 17);
         h *= 0xed5ad4bbU;
         h ^= (h >> 11);
@@ -44,142 +44,166 @@ public:
         return h & (capacity - 1);
     }
 
-    // Helpers 
+    // Check if load factor exceeds limit
     inline bool loadFactorExceeded() const {
         return double(size) / double(2 * capacity) > LOAD_FACTOR;
     }
 
-    // Rehash 
+    // Rebuilds the table with larger capacity
     void Rehash(size_t new_capacity) {
-        std::vector<Bucket> old_T1 = std::move(T1);
-        std::vector<Bucket> old_T2 = std::move(T2);
+        vector<Bucket> old_Table1 = move(Table1);
+        vector<Bucket> old_Table2 = move(Table2);
 
         capacity = new_capacity;
-        T1 = std::vector<Bucket>(capacity);
-        T2 = std::vector<Bucket>(capacity);
+        Table1 = vector<Bucket>(capacity);
+        Table2 = vector<Bucket>(capacity);
         size = 0;
 
-        for (auto& b : old_T1) {
-            if (b.occupied) {
-                for (auto idx : b.value)
-                    Insert(b.key, idx);
-            }
+        // Reinsert all existing elements
+        for (auto& b : old_Table1) {
+            if (!b.occupied)
+                continue;
+            for (auto idx : b.indices)
+                Insert(b.key, idx);
         }
-
-        for (auto& b : old_T2) {
-            if (b.occupied) {
-                for (auto idx : b.value)
-                    Insert(b.key, idx);
-            }
+        for (auto& b : old_Table2) {
+            if (!b.occupied) 
+                continue;
+            for (auto idx : b.indices)
+                Insert(b.key, idx);
         }
     }
 
-    // Core insertion 
-    bool placeKey( KeyT& key, ValueT& value, size_t* displacements_counter = 0) {
-
-        while(*displacements_counter < std::max(size_t(1), this->size)){
-            size_t pos1 = h1(key);
-            if (!T1[pos1].occupied) {
-                T1[pos1].key = key;
-                T1[pos1].value = value;
-                T1[pos1].occupied = true;
-                size++;
-                *displacements_counter = 0;
-                return true;
-            }
-
-            if (T1[pos1].key == key) {
-                // append to existing
-                T1[pos1].value.insert(T1[pos1].value.end(), value.begin(), value.end());
-                *displacements_counter = 0;
-                return true;
-            }
-
-            // displace occupant
-            Bucket displaced = std::move(T1[pos1]);
-            size--;
-            (*displacements_counter) ++ ;
-            T1[pos1].key = key;
-            T1[pos1].value = value;
-            T1[pos1].occupied = true;
-            size++;
-
-            size_t pos2 = h2(displaced.key);
-            if (!T2[pos2].occupied) {
-                T2[pos2] = displaced;
-                size++;
-                *displacements_counter = 0;
-                return true;
-            }
-
-            if (T2[pos2].key == displaced.key) {
-                T2[pos2].value.insert(T2[pos2].value.end(), displaced.value.begin(), displaced.value.end());
-                *displacements_counter = 0;
-                return true;
-            }
-
-            Bucket displaced2 = std::move(T2[pos2]);
-            size--;
-            (*displacements_counter) ++ ;
-            T2[pos2] = displaced;
-            size--;
-
-            key = displaced2.key;
-            value = displaced2.value;
-        }
-            
-            *displacements_counter = 0;
+    // Internal cuckoo placement routine
+    bool placeKey(KeyT& key, vector<size_t>& indices, size_t* displacements_counter = nullptr) {
+        if (!displacements_counter)
             return false;
-    }    
 
-    // Public Insert 
+        while (*displacements_counter < max(size_t(1), this->size)) {
+            size_t pos1 = h1(key);
+
+            // Try to place in Table1
+            if (!Table1[pos1].occupied) {
+                Table1[pos1].key = key;
+                Table1[pos1].indices = indices;
+                Table1[pos1].occupied = true;
+                size++;
+                *displacements_counter = 0;
+                return true;
+            }
+
+            // Merge if same key already exists
+            if (Table1[pos1].key == key) {
+                Table1[pos1].indices.insert(
+                    Table1[pos1].indices.end(), indices.begin(), indices.end());
+                *displacements_counter = 0;
+                return true;
+            }
+
+            // Evict the current occupant
+            Bucket displaced = move(Table1[pos1]);
+            Table1[pos1].key = key;
+            Table1[pos1].indices = indices;
+            Table1[pos1].occupied = true;
+
+            key = displaced.key;
+            indices = displaced.indices;
+            (*displacements_counter)++;
+
+            // Try Table2 next
+            size_t pos2 = h2(key);
+            if (!Table2[pos2].occupied) {
+                Table2[pos2].key = key;
+                Table2[pos2].indices = indices;
+                Table2[pos2].occupied = true;
+                size++;
+                *displacements_counter = 0;
+                return true;
+            }
+
+            // Merge if already present in Table2
+            if (Table2[pos2].key == key) {
+                Table2[pos2].indices.insert(Table2[pos2].indices.end(), indices.begin(), indices.end());
+                *displacements_counter = 0;
+                return true;
+            }
+
+            // Evict from Table2 and continue the cycle
+            displaced = move(Table2[pos2]);
+            Table2[pos2].key = key;
+            Table2[pos2].indices = indices;
+            Table2[pos2].occupied = true;
+
+            key = displaced.key;
+            indices = displaced.indices;
+            (*displacements_counter)++;
+        }
+
+        *displacements_counter = 0;
+        return false;
+    }
+
+    // Insert a key–index pair
     void Insert(const KeyT& key, size_t idx) {
-        ValueT val{idx};
-
         if (auto* existing = Search(key)) {
-            // append new index
-            const_cast<ValueT*>(existing)->push_back(idx);
+            existing->push_back(idx);
             return;
         }
 
         if (loadFactorExceeded())
             Rehash(capacity * 2);
 
-        // Keep trying until it succeeds
         size_t counter = 0;
-        KeyT tmp_key = key;
-        ValueT tmp_val = val;
-        while (!placeKey(tmp_key, tmp_val, &counter)) {
+        KeyT temp_key = key;
+        vector<size_t> temp_indices{idx};
+
+        // Retry until successfully placed (rehash if needed)
+        while (!placeKey(temp_key, temp_indices, &counter)) {
             Rehash(capacity * 2);
             counter = 0;
         }
     }
 
-    // Search
-    const ValueT* Search(const KeyT& key) const {
+    // Search (mutable)
+    vector<size_t>* Search(const KeyT& key) {
         size_t pos1 = h1(key);
-        if (T1[pos1].occupied && T1[pos1].key == key)
-            return &T1[pos1].value;
+        if (Table1[pos1].occupied && Table1[pos1].key == key)
+            return &Table1[pos1].indices;
 
         size_t pos2 = h2(key);
-        if (T2[pos2].occupied && T2[pos2].key == key)
-            return &T2[pos2].value;
+        if (Table2[pos2].occupied && Table2[pos2].key == key)
+            return &Table2[pos2].indices;
 
         return nullptr;
     }
 
-    // Remove 
+    // Search (const)
+    const vector<size_t>* Search(const KeyT& key) const {
+        size_t pos1 = h1(key);
+        if (Table1[pos1].occupied && Table1[pos1].key == key)
+            return &Table1[pos1].indices;
+
+        size_t pos2 = h2(key);
+        if (Table2[pos2].occupied && Table2[pos2].key == key)
+            return &Table2[pos2].indices;
+
+        return nullptr;
+    }
+
+    // Remove a key from either table
     bool Remove(const KeyT& key) {
         size_t pos1 = h1(key);
-        if (T1[pos1].occupied && T1[pos1].key == key) {
-            T1[pos1].occupied = false;
+        if (Table1[pos1].occupied && Table1[pos1].key == key) {
+            Table1[pos1].occupied = false;
+            Table1[pos1].indices.clear();
             --size;
             return true;
         }
 
         size_t pos2 = h2(key);
-        if (T2[pos2].occupied && T2[pos2].key == key) {
-            T2[pos2].occupied = false;
+        if (Table2[pos2].occupied && Table2[pos2].key == key) {
+            Table2[pos2].occupied = false;
+            Table2[pos2].indices.clear();
             --size;
             return true;
         }
@@ -187,9 +211,8 @@ public:
         return false;
     }
 
-    // Info
-    double LoadFactor() const { return double(size) / double(2 * capacity); }
-    size_t Size() const { return size; }
-    size_t Capacity() const { return 2 * capacity; }
-
+    // // Info methods
+    // double LoadFactor() const { return double(size) / double(2 * capacity); }
+    // size_t Size() const { return size; }
+    // size_t Capacity() const { return 2 * capacity; }
 };

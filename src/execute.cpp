@@ -520,8 +520,8 @@ struct JoinAlgorithm {
         namespace views = ranges::views;
         // std::unordered_map<T, std::vector<size_t>> hash_table;
         // RobinHoodHashTable<T> hash_table;
-        HopscotchHashTable<T> hash_table;
-        // CuckooHashTable<T> hash_table;
+        // HopscotchHashTable<T> hash_table;
+        CuckooHashTable<T> hash_table;
 
         if (build_left) {
             for (auto&& [idx, record]: left | views::enumerate) {
