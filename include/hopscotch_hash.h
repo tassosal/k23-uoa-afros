@@ -22,10 +22,13 @@ public:
         bool occupied = false;
     };
 
-    size_t capacity = 1 << 16;                   // always a power of two (65,536)
+    size_t capacity;// = 1 << 16;                   // always a power of two (65,536)
     size_t mask = capacity - 1;                  // used for bitwise index wrapping
     vector<Bucket> buckets = vector<Bucket>(capacity);
     size_t size = 0;
+
+    HopscotchHashTable(size_t cap = 1 << 16)
+        : capacity(cap) {}
 
     // Hash function for the key
     inline size_t hash_value(const KeyT& key) const  {
@@ -61,7 +64,8 @@ public:
 
         // Reinsert every existing element
         for (const auto& old_bucket : old_buckets) {
-            if (!old_bucket.occupied) continue;
+            if (!old_bucket.occupied)
+                continue;
             for (size_t idx : old_bucket.indices) {
                 Insert(old_bucket.key, idx);
             }
