@@ -27,8 +27,7 @@ public:
     vector<Bucket> buckets = vector<Bucket>(capacity);
     size_t size = 0;
 
-    HopscotchHashTable(size_t cap = 1 << 16)
-        : capacity(cap) {}
+    HopscotchHashTable(size_t cap = 1 << 16) : capacity(cap) {}
 
     // Hash function for the key
     inline size_t hash_value(const KeyT& key) const  {
