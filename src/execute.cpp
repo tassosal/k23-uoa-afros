@@ -519,9 +519,9 @@ struct JoinAlgorithm {
     auto run() {
         namespace views = ranges::views;
         // std::unordered_map<T, std::vector<size_t>> hash_table;
-        // RobinHoodHashTable<T> hash_table;
+        RobinHoodHashTable<T> hash_table;
         // HopscotchHashTable<T> hash_table;
-        CuckooHashTable<T> hash_table;
+        // CuckooHashTable<T> hash_table;
 
         if (build_left) {
             for (auto&& [idx, record]: left | views::enumerate) {
@@ -535,9 +535,9 @@ struct JoinAlgorithm {
                             //     itr->second.push_back(idx);  
                             // }
 
-                            // hash_table.insert(key, idx);
+                            hash_table.insert(key, idx);
                             // hash_table.Insert(key, idx);
-                            hash_table.Insert(key, idx);
+                            // hash_table.Insert(key, idx);
                         } else if constexpr (not std::is_same_v<Tk, std::monostate>) {
                             throw std::runtime_error("wrong type of field");
                         }
@@ -553,8 +553,8 @@ struct JoinAlgorithm {
                             // if (auto itr = hash_table.find(key); itr != hash_table.end()) {
                             //     for (auto left_idx: itr->second) {
 
-                            // auto* matches = hash_table.lookup(key);
-                            auto* matches = hash_table.Search(key);
+                            auto* matches = hash_table.lookup(key);
+                            // auto* matches = hash_table.Search(key);
                             if (matches) {
                                 for (auto left_idx: *matches) {
                                     auto&             left_record = left[left_idx];
@@ -590,9 +590,9 @@ struct JoinAlgorithm {
                             //    itr->second.push_back(idx);  
                             // }
 
-                            // hash_table.insert(key, idx);
+                            hash_table.insert(key, idx);
                             // hash_table.Insert(key, idx);
-                            hash_table.Insert(key, idx);
+                            // hash_table.Insert(key, idx);
                         } else if constexpr (not std::is_same_v<Tk, std::monostate>) {
                             throw std::runtime_error("wrong type of field");
                         }
@@ -608,8 +608,8 @@ struct JoinAlgorithm {
                             // if (auto itr = hash_table.find(key); itr != hash_table.end()) {
                             //     for (auto left_idx: itr->second) {
 
-                            // auto* matches = hash_table.lookup(key);
-                            auto* matches = hash_table.Search(key);
+                            auto* matches = hash_table.lookup(key);
+                            // auto* matches = hash_table.Search(key);
                             if (matches) {
                                 for (auto right_idx: *matches) {
                                     auto&             right_record = right[right_idx];

@@ -20,10 +20,10 @@ public:
 
     // Constructor initializes the table with given capacity (default = 2^16)
     explicit RobinHoodHashTable(size_t capacity = 1 << 16)
-        : capacity_(capacity),
-          size_(0),
-          buckets_(capacity),
-          hasher_() {}
+        : capacity(capacity),
+          size(0),
+          buckets(capacity),
+          hasher() {}
 
     // Insert operation
     // Inserts a key-row index pair into the hash table.
@@ -31,13 +31,13 @@ public:
     // Otherwise, a new bucket is inserted using the Robin Hood scheme.
     inline void insert(const KeyT& key, size_t row_idx) {
         trigger_rehash(); // Check if rehashing is needed before inserting
-        insert_into_table(key, row_idx, buckets_, capacity_);
+        insert_into_table(key, row_idx, buckets, capacity);
     }
 
     // Lookup operation
     // Returns a pointer to the vector of indices associated with the key or nullptr if the key is not found.
     inline std::vector<size_t>* lookup(const KeyT& key) {
-        return lookup_in_table(key, buckets_, capacity_);
+        return lookup_in_table(key, buckets, capacity);
     }
 
 private:
@@ -49,7 +49,7 @@ private:
     inline void insert_into_table(const KeyT& key, size_t row_idx,
                                   std::vector<Bucket>& table, size_t cap) {
         size_t mask = cap - 1;                  // Bitmask for wrapping around
-        size_t idx = hasher_(key) & mask;       // Initial index based on hash
+        size_t idx = hasher(key) & mask;       // Initial index based on hash
         uint32_t psl = 0;                       // Probe sequence length starts at 0
 
         // Create a new bucket for this key
@@ -64,7 +64,7 @@ private:
             // Empty slot found → insert new bucket here
             if (!current.occupied) {
                 table[idx] = std::move(new_bucket);
-                ++size_;
+                ++size;
                 return;
             }
 
@@ -93,7 +93,7 @@ private:
                                                 std::vector<Bucket>& table,
                                                 size_t cap) {
         size_t mask = cap - 1;
-        size_t idx = hasher_(key) & mask;
+        size_t idx = hasher(key) & mask;
         uint32_t psl = 0;
 
         // Probe linearly until we either find the key or exceed PSL bounds
@@ -101,14 +101,17 @@ private:
             auto& current = table[idx];
 
             // Empty bucket → key not found
-            if (!current.occupied) return nullptr;
+            if (!current.occupied) 
+                return nullptr;
 
             // Key match → return pointer to stored indices
-            if (current.key == key) return &current.indices;
+            if (current.key == key) 
+                return &current.indices;
 
             // Robin Hood termination condition:
             // if our PSL exceeds the current bucket's PSL, key cannot exist
-            if (psl > current.psl) return nullptr;
+            if (psl > current.psl) 
+                return nullptr;
 
             // Continue probing
             ++psl;
@@ -121,13 +124,14 @@ private:
     // Ensures good runtime and avoids long probe sequences.
     inline void trigger_rehash() {
         // Check if current load factor exceeds threshold
-        if (size_ < capacity_ * 0.5) return;
+        if (size < capacity * 0.5) 
+            return;
 
-        size_t new_capacity = capacity_ * 2;
+        size_t new_capacity = capacity * 2;
         std::vector<Bucket> new_table(new_capacity);
 
         // Reinsert all existing buckets into the new larger table
-        for (auto& bucket : buckets_) {
+        for (auto& bucket : buckets) {
             if (bucket.occupied) {
                 for (auto idx : bucket.indices)
                     insert_into_table(bucket.key, idx, new_table, new_capacity);
@@ -135,13 +139,13 @@ private:
         }
 
         // Replace old table with new one
-        buckets_.swap(new_table);
-        capacity_ = new_capacity;
+        buckets.swap(new_table);
+        capacity = new_capacity;
     }
 
 private:
-    size_t capacity_;                // Current table capacity (always power of two)
-    size_t size_;                    // Number of occupied buckets
-    std::vector<Bucket> buckets_;    // Main storage array for all buckets
-    std::hash<KeyT> hasher_;         // Hash function object (cached for reuse)
+    size_t capacity;                // Current table capacity (always power of two)
+    size_t size;                    // Number of occupied buckets
+    std::vector<Bucket> buckets;    // Main storage array for all buckets
+    std::hash<KeyT> hasher;         // Hash function object (cached for reuse)
 };

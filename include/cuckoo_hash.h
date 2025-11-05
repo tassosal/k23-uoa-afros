@@ -94,8 +94,7 @@ public:
 
             // Merge if same key already exists
             if (Table1[pos1].key == key) {
-                Table1[pos1].indices.insert(
-                    Table1[pos1].indices.end(), indices.begin(), indices.end());
+                Table1[pos1].indices.insert(Table1[pos1].indices.end(), indices.begin(), indices.end());
                 *displacements_counter = 0;
                 return true;
             }
@@ -145,13 +144,16 @@ public:
 
     // Insert a key–index pair
     void Insert(const KeyT& key, size_t idx) {
-        if (auto* existing = Search(key)) {
-            existing->push_back(idx);
+
+        auto* exists = Search(key);
+        if (exists) {
+            exists->push_back(idx);
             return;
         }
 
-        if (loadFactorExceeded())
+        if (loadFactorExceeded()){
             Rehash(capacity * 2);
+        }
 
         size_t counter = 0;
         KeyT temp_key = key;
@@ -177,42 +179,25 @@ public:
         return nullptr;
     }
 
-    // Search (const)
-    const vector<size_t>* Search(const KeyT& key) const {
-        size_t pos1 = h1(key);
-        if (Table1[pos1].occupied && Table1[pos1].key == key)
-            return &Table1[pos1].indices;
 
-        size_t pos2 = h2(key);
-        if (Table2[pos2].occupied && Table2[pos2].key == key)
-            return &Table2[pos2].indices;
+    // // Remove a key from either table
+    // bool Remove(const KeyT& key) {
+    //     size_t pos1 = h1(key);
+    //     if (Table1[pos1].occupied && Table1[pos1].key == key) {
+    //         Table1[pos1].occupied = false;
+    //         Table1[pos1].indices.clear();
+    //         --size;
+    //         return true;
+    //     }
 
-        return nullptr;
-    }
+    //     size_t pos2 = h2(key);
+    //     if (Table2[pos2].occupied && Table2[pos2].key == key) {
+    //         Table2[pos2].occupied = false;
+    //         Table2[pos2].indices.clear();
+    //         --size;
+    //         return true;
+    //     }
 
-    // Remove a key from either table
-    bool Remove(const KeyT& key) {
-        size_t pos1 = h1(key);
-        if (Table1[pos1].occupied && Table1[pos1].key == key) {
-            Table1[pos1].occupied = false;
-            Table1[pos1].indices.clear();
-            --size;
-            return true;
-        }
-
-        size_t pos2 = h2(key);
-        if (Table2[pos2].occupied && Table2[pos2].key == key) {
-            Table2[pos2].occupied = false;
-            Table2[pos2].indices.clear();
-            --size;
-            return true;
-        }
-
-        return false;
-    }
-
-    // // Info methods
-    // double LoadFactor() const { return double(size) / double(2 * capacity); }
-    // size_t Size() const { return size; }
-    // size_t Capacity() const { return 2 * capacity; }
+    //     return false;
+    // }
 };
