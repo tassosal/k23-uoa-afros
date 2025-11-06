@@ -1,3 +1,38 @@
+# # name: Build and Run Catch2 Tests
+
+# # on:
+# #   push:
+# #     branches: [ main ]
+# #   pull_request:
+# #     branches: [ main ]
+
+# # jobs:
+# #   build-and-test:
+# #     runs-on: ubuntu-latest
+
+# #     steps:
+# #       - name: Checkout code
+# #         uses: actions/checkout@v4
+
+# #       - name: Install dependencies
+# #         run: |
+# #           sudo apt update
+# #           sudo apt install -y cmake g++ make
+
+# #       - name: Configure CMake
+# #         run: |
+# #           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+# #       - name: Build project
+# #         run: |
+# #           cmake --build build --config Release -j$(nproc)
+
+# #       - name: Run CTest
+# #         run: |
+# #           cd build
+# #           ctest --output-on-failure
+
+
 # name: Build and Run Catch2 Tests
 
 # on:
@@ -14,23 +49,35 @@
 #       - name: Checkout code
 #         uses: actions/checkout@v4
 
+#       # Install system dependencies
 #       - name: Install dependencies
 #         run: |
 #           sudo apt update
-#           sudo apt install -y cmake g++ make
+#           sudo apt install -y cmake g++ make catch2 libfmt-dev nlohmann-json3-dev
 
+#       # Cache CMake build folder to speed up subsequent builds
+#       - name: Cache CMake build
+#         uses: actions/cache@v3
+#         with:
+#           path: build
+#           key: ${{ runner.os }}-cmake-${{ hashFiles('**/CMakeLists.txt') }}
+#           restore-keys: |
+#             ${{ runner.os }}-cmake-
+
+#       # Configure CMake to build only tests
 #       - name: Configure CMake
 #         run: |
-#           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+#           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS_ONLY=ON
 
-#       - name: Build project
+#       # Build only unit_tests
+#       - name: Build unit tests
 #         run: |
-#           cmake --build build --config Release -j$(nproc)
+#           cmake --build build --target unit_tests -- -j$(nproc)
 
-#       - name: Run CTest
+#       # Run Catch2 tests
+#       - name: Run Catch2 tests
 #         run: |
-#           cd build
-#           ctest --output-on-failure
+#           ./build/unit_tests --durations yes --reporter console
 
 
 name: Build and Run Catch2 Tests
@@ -42,20 +89,20 @@ on:
     branches: [ main ]
 
 jobs:
-  build-and-test:
+  unit-tests:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      # Install system dependencies
+      # Install only essential system packages
       - name: Install dependencies
         run: |
           sudo apt update
-          sudo apt install -y cmake g++ make catch2 libfmt-dev nlohmann-json3-dev
+          sudo apt install -y cmake g++ make catch2 libfmt-dev
 
-      # Cache CMake build folder to speed up subsequent builds
+      # Cache CMake build folder to speed up repeated runs
       - name: Cache CMake build
         uses: actions/cache@v3
         with:
@@ -64,12 +111,12 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-cmake-
 
-      # Configure CMake to build only tests
+      # Configure CMake to build only unit_tests
       - name: Configure CMake
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS_ONLY=ON
 
-      # Build only unit_tests
+      # Build only the unit_tests target
       - name: Build unit tests
         run: |
           cmake --build build --target unit_tests -- -j$(nproc)
