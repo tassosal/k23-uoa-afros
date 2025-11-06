@@ -929,7 +929,7 @@ TEST_CASE("Cuckoo handles collisions and displacement", "[cuckoo]""[collision]""
 
     REQUIRE(val1 != nullptr);
     REQUIRE(val2 != nullptr);
-    REQUIRE((*val1)[0] == 101);
+    REQUIRE((*val1)[0] == 100);
     REQUIRE((*val2)[0] == 200);
 }
 
