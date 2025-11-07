@@ -118,8 +118,3 @@ target_include_directories(run PRIVATE include)
 target_include_directories(build_database PRIVATE include)
 target_include_directories(unit_tests PRIVATE include)
 
-##############################################################################
-include(CTest)
-include(Catch)
-catch_discover_tests(unit_tests)
-
