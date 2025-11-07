@@ -180,25 +180,4 @@ public:
         return nullptr;
     }
 
-
-    // // Remove a key from either table
-    // bool Remove(const KeyT& key) {
-    //     size_t pos1 = h1(key);
-    //     if (Table1[pos1].occupied && Table1[pos1].key == key) {
-    //         Table1[pos1].occupied = false;
-    //         Table1[pos1].indices.clear();
-    //         --size;
-    //         return true;
-    //     }
-
-    //     size_t pos2 = h2(key);
-    //     if (Table2[pos2].occupied && Table2[pos2].key == key) {
-    //         Table2[pos2].occupied = false;
-    //         Table2[pos2].indices.clear();
-    //         --size;
-    //         return true;
-    //     }
-
-    //     return false;
-    // }
 };

@@ -120,7 +120,7 @@ public:
 
             free_bucket++;
             
-            if (distance(home_bucket, free_bucket) >= HOP_RANGE * HOP_RANGE) { // Cannot find a free bucket within reasonable distance (impossible to find a movable entry further away than HOP_RANGE * HOP_RANGE)
+            if (distance(home_bucket, free_bucket) >= capacity) {
                 Rehash(capacity * 2);
                 Insert(key, row_idx);
                 return;
