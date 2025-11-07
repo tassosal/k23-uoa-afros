@@ -487,7 +487,7 @@
 
 
 
-////////////////////////////////////////////////////////////////////////////////////
+
 
 
 
@@ -500,40 +500,6 @@
 #include "../include/robin_hood_hash.h"
 #include "../include/hopscotch_hash.h"
 #include "../include/cuckoo_hash.h"
-//-------------------------------------------------------------------------------------------------------------------------------------//
-//-------------------------------------------------------------------------------------------------------------------------------------//
-//-------------------------------------------------------------------------------------------------------------------------------------//
-
-#include <cstdlib>
-#include <string>
-
-static void select_hash_method_from_env() {
-    if (const char* env_p = std::getenv("HASH_METHOD")) {
-        std::string method(env_p);
-        if (method == "hopscotch") g_hash_method = HashMethod::Hopscotch;
-        else if (method == "cuckoo") g_hash_method = HashMethod::Cuckoo;
-        else g_hash_method = HashMethod::RobinHood;
-    }
-}
-
-// Call this before any joins run
-struct HashMethodInitializer {
-    HashMethodInitializer() { select_hash_method_from_env(); }
-};
-static HashMethodInitializer hash_init;
-
-
-
-enum class HashMethod {
-    RobinHood,
-    Hopscotch,
-    Cuckoo
-};
-
-static HashMethod g_hash_method = HashMethod::RobinHood; // default
-//-------------------------------------------------------------------------------------------------------------------------------------//
-//-------------------------------------------------------------------------------------------------------------------------------------//
-//-------------------------------------------------------------------------------------------------------------------------------------//
 
 namespace Contest {
 
@@ -554,35 +520,9 @@ struct JoinAlgorithm {
         namespace views = ranges::views;
         // std::unordered_map<T, std::vector<size_t>> hash_table;
         // RobinHoodHashTable<T> hash_table;
-        // HopscotchHashTable<T> hash_table;
+        HopscotchHashTable<T> hash_table;
         // CuckooHashTable<T> hash_table;
 
-//-------------------------------------------------------------------------------------------------------------------------------------//
-//-------------------------------------------------------------------------------------------------------------------------------------//
-//-------------------------------------------------------------------------------------------------------------------------------------//
-
-// std::unique_ptr<IHashTable<T>> hash_table;
-
-switch (g_hash_method) {
-    case HashMethod::RobinHood:
-        // hash_table = std::make_unique<RobinHoodHashTable<T>>();
-        std::unique_ptr<RobinHoodHashTable<T>> hash_table = std::make_unique<RobinHoodHashTable<T>>();
-        break;
-    case HashMethod::Hopscotch:
-        // hash_table = std::make_unique<HopscotchHashTable<T>>();
-        std::unique_ptr<HopscotchHashTable<T>> hash_table = std::make_unique<HopscotchHashTable<T>>();
-        break;
-    case HashMethod::Cuckoo:
-        // hash_table = std::make_unique<CuckooHashTable<T>>();
-        std::unique_ptr<CuckooHashTable<T>> hash_table = std::make_unique<CuckooHashTable<T>>();
-        break;
-}
-
-
-
-//-------------------------------------------------------------------------------------------------------------------------------------//
-//-------------------------------------------------------------------------------------------------------------------------------------//
-//-------------------------------------------------------------------------------------------------------------------------------------//
         if (build_left) {
             for (auto&& [idx, record]: left | views::enumerate) {
                 std::visit(
@@ -595,9 +535,9 @@ switch (g_hash_method) {
                             //     itr->second.push_back(idx);  
                             // }
 
-                            hash_table->Insert(key, idx);
+                            // hash_table.insert(key, idx);
                             // hash_table.Insert(key, idx);
-                            // hash_table.Insert(key, idx);
+                            hash_table.Insert(key, idx);
                         } else if constexpr (not std::is_same_v<Tk, std::monostate>) {
                             throw std::runtime_error("wrong type of field");
                         }
@@ -613,8 +553,8 @@ switch (g_hash_method) {
                             // if (auto itr = hash_table.find(key); itr != hash_table.end()) {
                             //     for (auto left_idx: itr->second) {
 
-                            auto* matches = hash_table->Search(key);
-                            // auto* matches = hash_table.Search(key);
+                            // auto* matches = hash_table.lookup(key);
+                            auto* matches = hash_table.Search(key);
                             if (matches) {
                                 for (auto left_idx: *matches) {
                                     auto&             left_record = left[left_idx];
@@ -650,9 +590,9 @@ switch (g_hash_method) {
                             //    itr->second.push_back(idx);  
                             // }
 
-                            hash_table->Insert(key, idx);
+                            // hash_table.insert(key, idx);
                             // hash_table.Insert(key, idx);
-                            // hash_table.Insert(key, idx);
+                            hash_table.Insert(key, idx);
                         } else if constexpr (not std::is_same_v<Tk, std::monostate>) {
                             throw std::runtime_error("wrong type of field");
                         }
@@ -668,8 +608,8 @@ switch (g_hash_method) {
                             // if (auto itr = hash_table.find(key); itr != hash_table.end()) {
                             //     for (auto left_idx: itr->second) {
 
-                            auto* matches = hash_table->Search(key);
-                            // auto* matches = hash_table.Search(key);
+                            // auto* matches = hash_table.lookup(key);
+                            auto* matches = hash_table.Search(key);
                             if (matches) {
                                 for (auto right_idx: *matches) {
                                     auto&             right_record = right[right_idx];
