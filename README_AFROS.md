@@ -1,3 +1,32 @@
+Ονόματα ομάδας: Αναστάσιος Αλεβιζάκης, Ευθυμία Γαυγιωτάκη, Κυριάκος-Πέτρος Αρμουτέλλης
+
+E-mails: sdi2200003@di.uoa.gr, sdi2200027@di.uoa.gr, sdi2200012@di.uoa.gr
+
+AM: 1115202200003, 1115202200027, 1115202200012
+
+Compile and Run commands for Unit_Tests execution:
+
+Compile:
+cmake --build build --target unit_tests -j $(nproc)
+
+Run:
+./build/unit_tests
+
+Compile and Run commands for Queries execution:
+
+Compile:
+cmake -S . -B build -DHASH_IMPLEMENTATION=(HOPSCOTCH or ROBIN or CUCKOO)
+cmake --build build -- -j $(nproc) fast
+
+Run:
+time ./build/fast plans.json
+
+
+
+
+
+
+
 RUNTIMES
 
 Runtimes from all the implementations (Base, Robin_hood, Hopscotch, Cuckoo). All of them succeeded all queries while being executed. 

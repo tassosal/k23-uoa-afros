@@ -29,14 +29,14 @@ public:
     // Inserts a key-row index pair into the hash table.
     // If the key already exists, the index is appended to its vector.
     // Otherwise, a new bucket is inserted using the Robin Hood scheme.
-    inline void insert(const KeyT& key, size_t row_idx) {
+    inline void Insert(const KeyT& key, size_t row_idx) {
         trigger_rehash(); // Check if rehashing is needed before inserting
         insert_into_table(key, row_idx, buckets, capacity);
     }
 
-    // Lookup operation
+    // Search operation
     // Returns a pointer to the vector of indices associated with the key or nullptr if the key is not found.
-    inline std::vector<size_t>* lookup(const KeyT& key) {
+    inline std::vector<size_t>* Search(const KeyT& key) {
         return lookup_in_table(key, buckets, capacity);
     }
 
