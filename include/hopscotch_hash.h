@@ -12,7 +12,7 @@ template <typename KeyT>
 class HopscotchHashTable {
 public:
     static constexpr size_t HOP_RANGE = 16;      // Max neighborhood distance
-    static constexpr double LOAD_FACTOR = 0.5;   // Rehash threshold (50%)
+    static constexpr double LOAD_FACTOR = 0.5;   // Rehash threshold (0.5 for better runtime)
 
     struct Bucket {
         KeyT key;
@@ -22,7 +22,7 @@ public:
         bool occupied = false;
     };
 
-    size_t capacity;// = 1 << 16;                   // always a power of two (65,536)
+    size_t capacity;         // A power of two
     size_t mask = capacity - 1;                  // used for bitwise index wrapping
     vector<Bucket> buckets = vector<Bucket>(capacity);
     size_t size = 0;

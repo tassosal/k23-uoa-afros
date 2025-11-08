@@ -4,6 +4,8 @@ E-mails: sdi2200003@di.uoa.gr, sdi2200027@di.uoa.gr, sdi2200012@di.uoa.gr
 
 AM: 1115202200003, 1115202200027, 1115202200012
 
+
+
 Compile and Run commands for Unit_Tests execution:
 
 Compile:
@@ -15,7 +17,12 @@ Run:
 Compile and Run commands for Queries execution:
 
 Compile:
-cmake -S . -B build -DHASH_IMPLEMENTATION=(HOPSCOTCH or ROBIN or CUCKOO)
+cmake -S . -B build -DHASH_IMPLEMENTATION=HOPSCOTCH
+            or
+cmake -S . -B build -DHASH_IMPLEMENTATION=ROBIN
+            or
+cmake -S . -B build -DHASH_IMPLEMENTATION=CUCKOO            
+
 cmake --build build -- -j $(nproc) fast
 
 Run:
@@ -23,9 +30,58 @@ time ./build/fast plans.json
 
 
 
+Κατανομή ομάδας:
+
+Ως ομάδα τριών ατόμων μοιράσαμε την εργασία σε 3 κομμάτια, ο καθένας μας ασχολήθηκε με μία υλοποίηση κυρίως αλλά συζητήσαμε και κατανοήσαμε όλοι από λίγο την υλοποίηση των υπολοίπων. Συγκεκριμένα, ο Αναστάσιος Αλεβιζάκης (1115202200003) ασχολήθηκε με την Robin_hood, η Ευθυμία Γαυγιωτάκη (1115202200027) ασχολήθηκε μτ την Hopscotch και ο Κυριάκος-Πέτρος Αρμουτέλλης ασχολήθηκε με την Cuckoo.
 
 
+Μικρή ανάλυση χρόνων:
 
+Συγκεντρωτική Εικόνα (Load Factor 0.5 μόνο)
+Υλοποίηση	    Runtime 
+Robin Hood  	~202k ms
+Cuckoo	        ~210k ms
+Hopscotch       ~227k ms
+Base	        ~270k ms
+
+Η σειρά ταχύτητας από καλύτερη σε χειρότερη:
+Robin Hood → Cuckoo → Hopscotch → Base
+
+Συγκεκριμένα:
+
+Robin Hood Hashing
+Η Robin Hood σταθερά δείχνει την καλύτερη επίδοση στα 0.5 load factor.
+• Ο αλγόριθμος Robin Hood ισορροπεί τις αποστάσεις από ιδανική θέση (probe distance).
+• Με load factor 0.5, οι συγκρούσεις είναι λίγες αλλά υπάρχουν αρκετές ώστε η Robin Hood να λειτουργήσει σωστά,
+δηλαδή να μειώνει μεγάλες αλυσίδες αναζήτησης κρατώντας όλα τα buckets πιο “ομοιόμορφα”.
+• Κάνει insertion με μικρό overhead.
+• Το search ωφελείται από μικρό μέσο probe length.
+• Στο LF = 0.5 δεν πλησιάζει τις άσχημες περιπτώσεις όπου η Robin Hood γίνεται βαριά (πχ. πολλά shifts).
+
+Cuckoo Hashing
+Η Cuckoo πάει σχεδόν όσο καλά όσο η Robin Hood, με μικρή διαφορά.
+• Η Cuckoo είναι πολύ καλή στο search: είτε βρίσκεις το key αμέσως στο h1, είτε στο h2.
+• Το insertion έχει κόστος λόγω πιθανών displacements, αλλά στο load factor 0.5 τα cycles/rehashes είναι λίγα.
+• Τα περιστασιακά displacements και το γεγονός πως το insertion έχει δύο πιθανές θέσεις και ενίοτε “σπρώχνει” entries — overhead που η Robin Hood δεν έχει.
+
+Hopscotch Hashing
+Λίγο πιο αργή από Cuckoo και RH.
+• Οι μετακινήσεις (hops) μέσα στο hop neighborhood έχουν κόστος.
+• Στο load factor 0.5 το hop neighborhood δεν είναι τεράστιο, αλλά είναι αρκετό για να προσθέσει μικρό overhead.
+• Το insertion logic είναι πιο περίπλοκο από Robin Hood.
+• Έχει περισσότερη bookkeeping δουλειά και πιο "βαριά" path fixes όταν το ideal bucket δεν είναι διαθέσιμο συγκριτικά με τις άλλες δύο υλοποιήσεις.
+
+Base
+• Είναι std::unordered_map-based, έχει μεγάλο overhead.
+• Η default υλοποίηση δεν κάνει καμία ειδικευμένη βελτιστοποίηση για locality, probing, displacement.
+
+Το Load_Factor=0.5 ηταν η βέλτιστη λύση γιατί:
+• Οι συγκρούσεις είναι αισθητά μειωμένες.
+• Ο πίνακας έχει πολύ χώρο.
+• Οι αλγόριθμοι displacement έχουν ελάχιστο κόστος.
+• Οι probe sequences παραμένουν μικρές και σταθερές.
+
+Παρακάτω παρατίθονται αναλυτικά οι χρόνοι εκτέλεσης για όλες τις υλοποιήσεις, καθώς και κάποιοι χρόνοι με load_factor=0.53 στην αναζήτησή μας να βρούμε την βέλτιστη λύση, η οποία τελικά ήταν το 0.5.
 
 RUNTIMES
 
