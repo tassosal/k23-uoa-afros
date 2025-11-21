@@ -8,7 +8,8 @@ on:
 
 jobs:
   build-and-test:
-    runs-on: ubuntu-latest
+    runs-on:            # Old command: runs-on: ubuntu-latest
+      group: k23a
 
     steps:
       - name: Checkout code
