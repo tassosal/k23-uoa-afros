@@ -9,7 +9,7 @@ on:
 jobs:
   build-and-test:
     runs-on:            # Old command: runs-on: ubuntu-latest
-      group: k23a-2025-d1-afros
+      group: controller
 
     steps:
       - name: Checkout code
