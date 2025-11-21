@@ -5,6 +5,7 @@
 #include "../include/hopscotch_hash.h"
 #include "../include/cuckoo_hash.h"
 #include "../include/hash_config.h"
+#include "../include/value_t.h"
 
 namespace Contest {
 

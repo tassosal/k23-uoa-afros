@@ -7,6 +7,7 @@
 #include "../include/hopscotch_hash.h"
 #include "../include/cuckoo_hash.h"
 #include "../include/hash_config.h"
+#include "../include/value_t.h"
 #include <set>
 #include <string>
 #include <unordered_set>
@@ -1108,6 +1109,129 @@ TEST_CASE("CuckooHashTable Rehash rebuilds table correctly", "[cuckoo]""[rehash]
         auto* res = table.Search(i);
         REQUIRE(res != nullptr);
         REQUIRE(std::find(res->begin(), res->end(), i) != res->end());
+    }
+}
+
+#pragma endregion
+
+
+#pragma region Value_t
+
+// Value_t tests //
+
+TEST_CASE("Null values behave correctly", "[value_t]") {
+
+    value_t v = make_null_value();
+
+    SECTION("is_null returns true") {
+        REQUIRE(is_null(v));
+    }
+
+    SECTION("other type checks return false") {
+        REQUIRE(!is_int32(v));
+        REQUIRE(!is_string_ref(v));
+    }
+}
+
+TEST_CASE("Int32 encoding and decoding works", "[value_t]") {
+
+    SECTION("Positive number") {
+        value_t v = make_int32_value(123456);
+        REQUIRE(is_int32(v));
+        REQUIRE(get_int32(v) == 123456);
+    }
+
+    SECTION("Negative number survives round trip") {
+        int32_t x = -987654;
+        value_t v = make_int32_value(x);
+        REQUIRE(is_int32(v));
+        REQUIRE(get_int32(v) == x);
+    }
+
+    SECTION("Calling get_int32 on non-int32 throws") {
+        value_t v = make_null_value();
+        REQUIRE_THROWS_AS(get_int32(v), std::runtime_error);
+    }
+}
+
+TEST_CASE("StringRef encoding and decoding works", "[value_t]") {
+
+    SECTION("Valid fields encode and decode exactly") {
+        uint32_t table = 17;
+        uint32_t col   = 3;
+        uint64_t page  = 12345678ULL;
+        uint32_t off   = 55;
+
+        value_t v = make_string_ref(table, col, page, off);
+
+        REQUIRE(is_string_ref(v));
+
+        uint32_t out_table, out_col;
+        uint64_t out_page;
+        uint32_t out_off;
+
+        decode_string_ref(v, out_table, out_col, out_page, out_off);
+
+        REQUIRE(out_table == table);
+        REQUIRE(out_col   == col);
+        REQUIRE(out_page  == page);
+        REQUIRE(out_off   == off);
+    }
+
+    SECTION("decode_string_ref on wrong tag throws") {
+        value_t v = make_int32_value(99);
+        uint32_t t,c,o;
+        uint64_t p;
+        REQUIRE_THROWS_AS(decode_string_ref(v, t, c, p, o), std::runtime_error);
+    }
+
+    SECTION("Field overflow triggers exception") {
+        // Exceed TABLE_BITS
+        REQUIRE_THROWS_AS(
+            make_string_ref((1u << TABLE_BITS), 0, 0, 0),
+            std::out_of_range
+        );
+
+        // Exceed COL_BITS
+        REQUIRE_THROWS_AS(
+            make_string_ref(0, (1u << COL_BITS), 0, 0),
+            std::out_of_range
+        );
+
+        // Exceed PAGE_BITS
+        REQUIRE_THROWS_AS(
+            make_string_ref(0, 0, (1ULL << PAGE_BITS), 0),
+            std::out_of_range
+        );
+
+        // Exceed OFF_BITS
+        REQUIRE_THROWS_AS(
+            make_string_ref(0, 0, 0, (1u << OFF_BITS)),
+            std::out_of_range
+        );
+    }
+}
+
+TEST_CASE("Bit-layout integrity", "[value_t]") {
+
+    SECTION("StringRef never overwrites tag bits") {
+        value_t v = make_string_ref(1,1,1,1);
+
+        // Extract tag bits and payload bits
+        uint64_t tag      = (v & TAG_MASK) >> TAG_SHIFT;
+        uint64_t payload  = (v & PAYLOAD_MASK);
+
+        REQUIRE(tag == (uint64_t)ValueTag::StringRef);
+
+        // Payload must fit only in lower 62 bits
+        REQUIRE((payload >> 62) == 0);
+    }
+
+    SECTION("Int32 payload stays in lower 32 bits") {
+        value_t v = make_int32_value(123);
+
+        uint64_t payload = v & PAYLOAD_MASK;
+        REQUIRE((payload >> 32) == 0); // upper bits zero
     }
 }
 
