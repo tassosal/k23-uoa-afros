@@ -451,7 +451,7 @@ TEST_CASE("String keys", "[robinhood]") {
     REQUIRE(res3 == nullptr);
 }
 
-// Test the table’s handling of wrap-around in hash buckets
+// Test the tableâ€™s handling of wrap-around in hash buckets
 TEST_CASE("Wraparound behavior", "[robinhood]") {
     RobinHoodHashTable<int> table(4); // intentionally small
 
@@ -622,7 +622,7 @@ TEST_CASE("HopscotchHashTable::distance handles normal and wrap-around cases", "
     }
 
     SECTION("distance handles wrap-around correctly") {
-        // capacity = 8 → mask = 7, so (7 → 0) should wrap to distance = 1
+        // capacity = 8 â†’ mask = 7, so (7 â†’ 0) should wrap to distance = 1
         REQUIRE(table.distance(7, 0) == 1);
         REQUIRE(table.distance(6, 1) == 3);
         REQUIRE(table.distance(7, 7) == 0);
@@ -631,7 +631,7 @@ TEST_CASE("HopscotchHashTable::distance handles normal and wrap-around cases", "
     SECTION("distance is symmetric modulo capacity") {
         // (from, to) distance should equal (to, from) complement mod capacity
         REQUIRE(table.distance(1, 5) == 4);
-        REQUIRE(table.distance(5, 1) == 4); // (1→5)=4 and (5→1)=4 in mod 8 arithmetic
+        REQUIRE(table.distance(5, 1) == 4); // (1â†’5)=4 and (5â†’1)=4 in mod 8 arithmetic
     }
 }
 
@@ -657,7 +657,7 @@ TEST_CASE("HopscotchHashTable::insertInBucket inserts correctly within hop range
         REQUIRE(table.buckets[target].indices.size() == 1);
         REQUIRE(table.buckets[target].indices[0] == row_idx);
 
-        // Home bucket’s neighborhood bit should be set
+        // Home bucketâ€™s neighborhood bit should be set
         REQUIRE(table.buckets[home].neighborhood_info[offset] == true);
 
         // Unrelated bits should remain unset
@@ -858,7 +858,7 @@ TEST_CASE("setNeighborhoodBit correctly updates neighborhood_info bitset", "[hop
             REQUIRE(table.buckets[i].neighborhood_info[b] == false);
     }
 
-    // Clear bit 2 and verify it’s unset while bit 5 remains
+    // Clear bit 2 and verify itâ€™s unset while bit 5 remains
     table.setNeighborhoodBit(i, 2, false);
     REQUIRE(table.buckets[i].neighborhood_info[2] == false);
     REQUIRE(table.buckets[i].neighborhood_info[5] == true);
@@ -882,242 +882,241 @@ TEST_CASE("setNeighborhoodBit correctly updates neighborhood_info bitset", "[hop
 
 #pragma region Cuckoo
 
-// TEST_CASE("Insert and Search work correctly", "[cuckoo]") {  
-//     CuckooHashTable<int> table;   // Create a Cuckoo hash table for integers
+TEST_CASE("Insert and Search work correctly", "[cuckoo]") {  
+    CuckooHashTable<int> table;   // Create a Cuckoo hash table for integers
 
-//     SECTION("Insert single element") {
-//         table.Insert(42, 0);      // Insert one key–index pair
-//         auto* val = table.Search(42); // Search for key
-//         REQUIRE(val != nullptr);      // Key must be found
-//         REQUIRE(val->size() == 1);    // Only one index stored
-//         REQUIRE((*val)[0] == 0);      // Check stored index value
-//     }
+    SECTION("Insert single element") {
+        table.Insert(42, 0);      // Insert one keyâ€“index pair
+        auto* val = table.Search(42); // Search for key
+        REQUIRE(val != nullptr);      // Key must be found
+        REQUIRE(val->size() == 1);    // Only one index stored
+        REQUIRE((*val)[0] == 0);      // Check stored index value
+    }
 
-//     SECTION("Insert multiple indices for same key") {
-//         table.Insert(7, 1);
-//         table.Insert(7, 2);
-//         table.Insert(7, 3);       // Inserting same key should merge indices
+    SECTION("Insert multiple indices for same key") {
+        table.Insert(7, 1);
+        table.Insert(7, 2);
+        table.Insert(7, 3);       // Inserting same key should merge indices
 
-//         auto* val = table.Search(7);
-//         REQUIRE(val != nullptr);
-//         REQUIRE(val->size() == 3); // Expect three indices stored
-//         REQUIRE((*val)[0] == 1);
-//         REQUIRE((*val)[1] == 2);
-//         REQUIRE((*val)[2] == 3);   // Order preserved
-//     }
+        auto* val = table.Search(7);
+        REQUIRE(val != nullptr);
+        REQUIRE(val->size() == 3); // Expect three indices stored
+        REQUIRE((*val)[0] == 1);
+        REQUIRE((*val)[1] == 2);
+        REQUIRE((*val)[2] == 3);   // Order preserved
+    }
 
-//     SECTION("Search for non-existent key returns nullptr") {
-//         REQUIRE(table.Search(123) == nullptr); // Unknown key returns null
-//     }
-// }
-
-
-
-// TEST_CASE("Cuckoo handles collisions and displacement", "[cuckoo]""[collision]""[insert]") {
-//     CuckooHashTable<int> table;
-
-//     // Manually initialize capacity and clear internal tables
-//     table.capacity = 8;
-//     table.Table1.assign(8, typename CuckooHashTable<int>::Bucket{});
-//     table.Table2.assign(8, typename CuckooHashTable<int>::Bucket{});
-
-//     // Insert two colliding keys
-//     table.Insert(1, 100);
-//     table.Insert(9, 200);
-
-//     REQUIRE(table.size == 2);   // Both should be stored successfully
-
-//     auto* val1 = table.Search(1);
-//     auto* val2 = table.Search(9);
-
-//     REQUIRE(val1 != nullptr);
-//     REQUIRE(val2 != nullptr);
-//     REQUIRE((*val1)[0] == 100);
-//     REQUIRE((*val2)[0] == 200);
-// }
+    SECTION("Search for non-existent key returns nullptr") {
+        REQUIRE(table.Search(123) == nullptr); // Unknown key returns null
+    }
+}
 
 
 
-// TEST_CASE("Insert causes displacement circle and triggers rehash", "[cuckoo]""[rehash]""[circle]") {
-//     CuckooHashTable<int> table;
+TEST_CASE("Cuckoo handles collisions and displacement", "[cuckoo]""[collision]""[insert]") {
+    CuckooHashTable<int> table;
 
-//     table.capacity = 4;                    // Small capacity to force collisions
-//     table.Table1.assign(table.capacity, {});
-//     table.Table2.assign(table.capacity, {});
+    // Manually initialize capacity and clear internal tables
+    table.capacity = 8;
+    table.Table1.assign(8, typename CuckooHashTable<int>::Bucket{});
+    table.Table2.assign(8, typename CuckooHashTable<int>::Bucket{});
 
-//     size_t old_capacity = table.capacity;
+    // Insert two colliding keys
+    table.Insert(1, 100);
+    table.Insert(9, 200);
 
-//     // Insert enough keys to trigger a cycle
-//     for (int i = 1; i <= 10; ++i)
-//         table.Insert(i, i * 10);
+    REQUIRE(table.size == 2);   // Both should be stored successfully
 
-//     table.Insert(999, 9999);              // Extra insert should cause rehash
+    auto* val1 = table.Search(1);
+    auto* val2 = table.Search(9);
 
-//     REQUIRE(table.capacity > old_capacity); // Rehash must expand capacity
-
-//     auto* val = table.Search(999);
-//     REQUIRE(val != nullptr);
-//     REQUIRE((*val)[0] == 9999);           // New key must survive rehash
-
-//     // Verify all old keys still exist
-//     for (int i = 1; i <= 10; ++i) {
-//         auto* v = table.Search(i);
-//         REQUIRE(v != nullptr);
-//         REQUIRE((*v)[0] == i * 10);
-//     }
-// }
+    REQUIRE(val1 != nullptr);
+    REQUIRE(val2 != nullptr);
+    REQUIRE((*val1)[0] == 100);
+    REQUIRE((*val2)[0] == 200);
+}
 
 
 
-// TEST_CASE("CuckooHashTable placeKey places and merges correctly", "[cuckoo]""[placeKey]") {
-//     CuckooHashTable<int> table;
+TEST_CASE("Insert causes displacement circle and triggers rehash", "[cuckoo]""[rehash]""[circle]") {
+    CuckooHashTable<int> table;
 
-//     SECTION("Successfully places key in empty Table1 slot") {
-//         int key = 42;
-//         vector<size_t> indices = {1};
-//         size_t counter = 0;
+    table.capacity = 4;                    // Small capacity to force collisions
+    table.Table1.assign(table.capacity, {});
+    table.Table2.assign(table.capacity, {});
 
-//         bool success = table.placeKey(key, indices, &counter); // Try placing key
-//         REQUIRE(success == true);
+    size_t old_capacity = table.capacity;
 
-//         size_t pos1 = table.h1(42);    // Check placement using hash function
-//         REQUIRE(table.Table1[pos1].occupied);
-//         REQUIRE(table.Table1[pos1].key == 42);
-//         REQUIRE(table.Table1[pos1].indices == vector<size_t>{1});
-//     }
+    // Insert enough keys to trigger a cycle
+    for (int i = 1; i <= 10; ++i)
+        table.Insert(i, i * 10);
 
-//     SECTION("Merges with existing key in Table1") {
-//         int key = 10;
-//         vector<size_t> idx1 = {2}, idx2 = {5};
-//         size_t c1 = 0, c2 = 0;
+    table.Insert(999, 9999);              // Extra insert should cause rehash
 
-//         REQUIRE(table.placeKey(key, idx1, &c1));   // First insert
-//         REQUIRE(table.placeKey(key, idx2, &c2));   // Same key merges indices
+    REQUIRE(table.capacity > old_capacity); // Rehash must expand capacity
 
-//         size_t pos1 = table.h1(key);
-//         REQUIRE(table.Table1[pos1].indices.size() == 2);
-//         REQUIRE_THAT(table.Table1[pos1].indices,
-//                      Catch::Matchers::UnorderedEquals(vector<size_t>{2, 5}));
-//     }
+    auto* val = table.Search(999);
+    REQUIRE(val != nullptr);
+    REQUIRE((*val)[0] == 9999);           // New key must survive rehash
 
-//     SECTION("Evicts from Table1 to Table2") {
-//         int k1 = 1, k2 = 2;
-//         size_t c1 = 0, c2 = 0;
-//         vector<size_t> idx1{10}, idx2{20};
-
-//         table.placeKey(k1, idx1, &c1);   // First key placed
-//         size_t pos = table.h1(k1);
-
-//         // Find key k2 that collides exactly with k1 in Table1
-//         while (table.h1(k2) != pos) ++k2;
-
-//         bool result = table.placeKey(k2, idx2, &c2); // Causes eviction
-//         REQUIRE(result == true);
-
-//         // Ensure both keys end up in either table
-//         REQUIRE((table.Table1[table.h1(k1)].occupied || table.Table2[table.h2(k1)].occupied));
-//         REQUIRE((table.Table1[table.h1(k2)].occupied || table.Table2[table.h2(k2)].occupied));
-//     }
-
-//     SECTION("Fails gracefully if too many displacements") {
-//         int key = 123;
-//         vector<size_t> indices{1};
-//         size_t counter = 0;
-
-//         table.size = 1;   // Simulate load
-//         bool success = table.placeKey(key, indices, &counter);
-//         REQUIRE(success == true);  // Table should not crash
-//     }
-// }
+    // Verify all old keys still exist
+    for (int i = 1; i <= 10; ++i) {
+        auto* v = table.Search(i);
+        REQUIRE(v != nullptr);
+        REQUIRE((*v)[0] == i * 10);
+    }
+}
 
 
 
-// TEST_CASE("CuckooHashTable Insert handles duplicates, rehashing, and displacement", "[cuckoo]""[insert]") {
-//     CuckooHashTable<int> table;
+TEST_CASE("CuckooHashTable placeKey places and merges correctly", "[cuckoo]""[placeKey]") {
+    CuckooHashTable<int> table;
 
-//     SECTION("Simple insert populates Table1") {
-//         table.Insert(100, 1);
-//         size_t pos = table.h1(100);
-//         REQUIRE(table.Table1[pos].occupied);
-//         REQUIRE(table.Table1[pos].key == 100);
-//         REQUIRE(table.Table1[pos].indices == vector<size_t>{1});
-//     }
+    SECTION("Successfully places key in empty Table1 slot") {
+        int key = 42;
+        vector<size_t> indices = {1};
+        size_t counter = 0;
 
-//     SECTION("Duplicate insert merges indices") {
-//         table.Insert(7, 1);
-//         table.Insert(7, 2);
+        bool success = table.placeKey(key, indices, &counter); // Try placing key
+        REQUIRE(success == true);
 
-//         vector<size_t>* result = table.Search(7);
-//         REQUIRE(result != nullptr);
-//         REQUIRE_THAT(*result,
-//                      Catch::Matchers::UnorderedEquals(vector<size_t>{1, 2}));
-//     }
+        size_t pos1 = table.h1(42);    // Check placement using hash function
+        REQUIRE(table.Table1[pos1].occupied);
+        REQUIRE(table.Table1[pos1].key == 42);
+        REQUIRE(table.Table1[pos1].indices == vector<size_t>{1});
+    }
 
-//     SECTION("Insert triggers rehash when load factor exceeded") {
-//         table.capacity = 4;           // Small table
-//         table.Table1.resize(4);
-//         table.Table2.resize(4);
+    SECTION("Merges with existing key in Table1") {
+        int key = 10;
+        vector<size_t> idx1 = {2}, idx2 = {5};
+        size_t c1 = 0, c2 = 0;
 
-//         for (int i = 0; i < 10; ++i)
-//             table.Insert(i, i);       // Exceed load -> triggers rehash
+        REQUIRE(table.placeKey(key, idx1, &c1));   // First insert
+        REQUIRE(table.placeKey(key, idx2, &c2));   // Same key merges indices
 
-//         REQUIRE(table.capacity >= 8); // Capacity grows
-//         REQUIRE(table.size >= 10);    // All keys preserved
-//     }
-// }
+        size_t pos1 = table.h1(key);
+        REQUIRE(table.Table1[pos1].indices.size() == 2);
+        REQUIRE_THAT(table.Table1[pos1].indices,
+                     Catch::Matchers::UnorderedEquals(vector<size_t>{2, 5}));
+    }
+
+    SECTION("Evicts from Table1 to Table2") {
+        int k1 = 1, k2 = 2;
+        size_t c1 = 0, c2 = 0;
+        vector<size_t> idx1{10}, idx2{20};
+
+        table.placeKey(k1, idx1, &c1);   // First key placed
+        size_t pos = table.h1(k1);
+
+        // Find key k2 that collides exactly with k1 in Table1
+        while (table.h1(k2) != pos) ++k2;
+
+        bool result = table.placeKey(k2, idx2, &c2); // Causes eviction
+        REQUIRE(result == true);
+
+        // Ensure both keys end up in either table
+        REQUIRE((table.Table1[table.h1(k1)].occupied || table.Table2[table.h2(k1)].occupied));
+        REQUIRE((table.Table1[table.h1(k2)].occupied || table.Table2[table.h2(k2)].occupied));
+    }
+
+    SECTION("Fails gracefully if too many displacements") {
+        int key = 123;
+        vector<size_t> indices{1};
+        size_t counter = 0;
+
+        table.size = 1;   // Simulate load
+        bool success = table.placeKey(key, indices, &counter);
+        REQUIRE(success == true);  // Table should not crash
+    }
+}
 
 
 
-// TEST_CASE("CuckooHashTable Search finds key in Table2 after eviction", "[cuckoo]""[search]") {
-//     CuckooHashTable<int> table;
+TEST_CASE("CuckooHashTable Insert handles duplicates, rehashing, and displacement", "[cuckoo]""[insert]") {
+    CuckooHashTable<int> table;
 
-//     int k1 = 3, k2 = 7;
+    SECTION("Simple insert populates Table1") {
+        table.Insert(100, 1);
+        size_t pos = table.h1(100);
+        REQUIRE(table.Table1[pos].occupied);
+        REQUIRE(table.Table1[pos].key == 100);
+        REQUIRE(table.Table1[pos].indices == vector<size_t>{1});
+    }
 
-//     // Ensure k2 collides with k1 in Table1 to force eviction
-//     while (table.h1(k2) != table.h1(k1)) ++k2;
+    SECTION("Duplicate insert merges indices") {
+        table.Insert(7, 1);
+        table.Insert(7, 2);
 
-//     table.Insert(k1, 11); // Insert first
-//     table.Insert(k2, 22); // Causes relocation
+        vector<size_t>* result = table.Search(7);
+        REQUIRE(result != nullptr);
+        REQUIRE_THAT(*result,
+                     Catch::Matchers::UnorderedEquals(vector<size_t>{1, 2}));
+    }
 
-//     vector<size_t>* f1 = table.Search(k1);
-//     vector<size_t>* f2 = table.Search(k2);
+    SECTION("Insert triggers rehash when load factor exceeded") {
+        table.capacity = 4;           // Small table
+        table.Table1.resize(4);
+        table.Table2.resize(4);
 
-//     REQUIRE(f1 != nullptr);
-//     REQUIRE(f2 != nullptr);
-//     REQUIRE(!f1->empty());
-//     REQUIRE(!f2->empty()); // Both must be found in either table
-// }
+        for (int i = 0; i < 10; ++i)
+            table.Insert(i, i);       // Exceed load -> triggers rehash
+
+        REQUIRE(table.capacity >= 8); // Capacity grows
+        REQUIRE(table.size >= 10);    // All keys preserved
+    }
+}
 
 
 
-// TEST_CASE("CuckooHashTable Rehash rebuilds table correctly", "[cuckoo]""[rehash]") {
-//     CuckooHashTable<int> table;
+TEST_CASE("CuckooHashTable Search finds key in Table2 after eviction", "[cuckoo]""[search]") {
+    CuckooHashTable<int> table;
 
-//     // Insert multiple keys to populate table
-//     for (int i = 0; i < 10; ++i)
-//         table.Insert(i, i);
+    int k1 = 3, k2 = 7;
 
-//     size_t old_capacity = table.capacity;
+    // Ensure k2 collides with k1 in Table1 to force eviction
+    while (table.h1(k2) != table.h1(k1)) ++k2;
 
-//     table.Rehash(old_capacity * 2); // Manually trigger rehash
+    table.Insert(k1, 11); // Insert first
+    table.Insert(k2, 22); // Causes relocation
 
-//     REQUIRE(table.capacity == old_capacity * 2);
-//     REQUIRE(table.size == 10);      // All entries must still exist
+    vector<size_t>* f1 = table.Search(k1);
+    vector<size_t>* f2 = table.Search(k2);
 
-//     // Verify all keys still retrievable
-//     for (int i = 0; i < 10; ++i) {
-//         auto* res = table.Search(i);
-//         REQUIRE(res != nullptr);
-//         REQUIRE(std::find(res->begin(), res->end(), i) != res->end());
-//     }
-// }
+    REQUIRE(f1 != nullptr);
+    REQUIRE(f2 != nullptr);
+    REQUIRE(!f1->empty());
+    REQUIRE(!f2->empty()); // Both must be found in either table
+}
+
+
+
+TEST_CASE("CuckooHashTable Rehash rebuilds table correctly", "[cuckoo]""[rehash]") {
+    CuckooHashTable<int> table;
+
+    // Insert multiple keys to populate table
+    for (int i = 0; i < 10; ++i)
+        table.Insert(i, i);
+
+    size_t old_capacity = table.capacity;
+
+    table.Rehash(old_capacity * 2); // Manually trigger rehash
+
+    REQUIRE(table.capacity == old_capacity * 2);
+    REQUIRE(table.size == 10);      // All entries must still exist
+
+    // Verify all keys still retrievable
+    for (int i = 0; i < 10; ++i) {
+        auto* res = table.Search(i);
+        REQUIRE(res != nullptr);
+        REQUIRE(std::find(res->begin(), res->end(), i) != res->end());
+    }
+}
 
 #pragma endregion
 
+// Value_t.h //
 
-#pragma region Value_t
-
-// Value_t tests //
+#pragma region value_t
 
 TEST_CASE("Null values behave correctly", "[value_t]") {
 

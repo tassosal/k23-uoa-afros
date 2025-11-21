@@ -1,7 +1,3 @@
-<<<<<<< HEAD
-=======
-
->>>>>>> 8f48a5f0802e7c40d11282479bf63b9deeccdf35
 #pragma once
 #include <cstdint>
 #include <limits>
