@@ -6,6 +6,7 @@
 #include "../include/cuckoo_hash.h"
 #include "../include/hash_config.h"
 #include "../include/value_t.h"
+#include "../include/unchained_hash.h"
 
 namespace Contest {
 

@@ -8,6 +8,7 @@
 #include "../include/cuckoo_hash.h"
 #include "../include/hash_config.h"
 #include "../include/value_t.h"
+#include "../include/unchained_hash.h"
 #include <set>
 #include <string>
 #include <unordered_set>
@@ -1116,7 +1117,7 @@ TEST_CASE("CuckooHashTable Rehash rebuilds table correctly", "[cuckoo]""[rehash]
 
 // Value_t.h //
 
-#pragma region value_t
+#pragma region Value_t
 
 TEST_CASE("Null values behave correctly", "[value_t]") {
 
@@ -1231,6 +1232,201 @@ TEST_CASE("Bit-layout integrity", "[value_t]") {
 
         uint64_t payload = v & PAYLOAD_MASK;
         REQUIRE((payload >> 32) == 0); // upper bits zero
+    }
+}
+
+#pragma endregion
+
+// Unchained hash //
+
+#pragma region Unchained_hash
+
+TEST_CASE("UnchainedHashTable<int32_t> basic functionality", "[unchained_hash]") {
+    UnchainedHashTable<int32_t> table;
+
+    SECTION("Insert and search single key") {
+        table.Insert(42, 0);
+        auto* result = table.Search(42);
+        REQUIRE(result != nullptr);
+        REQUIRE(result->size() == 1);
+        REQUIRE((*result)[0] == 0);
+        delete result;
+    }
+
+    SECTION("Search missing key returns nullptr") {
+        auto* result = table.Search(12345);
+        REQUIRE(result == nullptr);
+    }
+
+    SECTION("Insert multiple keys and search") {
+        table.Insert(1, 10);
+        table.Insert(2, 20);
+        table.Insert(3, 30);
+
+        auto* r1 = table.Search(1);
+        auto* r2 = table.Search(2);
+        auto* r3 = table.Search(3);
+
+        REQUIRE(r1 != nullptr);
+        REQUIRE(r1->size() == 1);
+        REQUIRE((*r1)[0] == 10);
+
+        REQUIRE(r2 != nullptr);
+        REQUIRE(r2->size() == 1);
+        REQUIRE((*r2)[0] == 20);
+
+        REQUIRE(r3 != nullptr);
+        REQUIRE(r3->size() == 1);
+        REQUIRE((*r3)[0] == 30);
+
+        delete r1;
+        delete r2;
+        delete r3;
+    }
+
+    SECTION("Duplicate keys") {
+        table.Insert(42, 100);
+        table.Insert(42, 101);
+        table.Insert(42, 102);
+
+        auto* result = table.Search(42);
+        REQUIRE(result != nullptr);
+        REQUIRE(result->size() == 3);
+        REQUIRE((*result)[0] == 100);
+        REQUIRE((*result)[1] == 101);
+        REQUIRE((*result)[2] == 102);
+        delete result;
+    }
+
+    SECTION("Edge values") {
+        int32_t min_val = std::numeric_limits<int32_t>::min();
+        int32_t max_val = std::numeric_limits<int32_t>::max();
+
+        table.Insert(min_val, 1);
+        table.Insert(max_val, 2);
+        table.Insert(0, 3);
+
+        auto* r_min = table.Search(min_val);
+        auto* r_max = table.Search(max_val);
+        auto* r_zero = table.Search(0);
+
+        REQUIRE(r_min != nullptr);
+        REQUIRE((*r_min)[0] == 1);
+
+        REQUIRE(r_max != nullptr);
+        REQUIRE((*r_max)[0] == 2);
+
+        REQUIRE(r_zero != nullptr);
+        REQUIRE((*r_zero)[0] == 3);
+
+        delete r_min;
+        delete r_max;
+        delete r_zero;
+    }
+
+    SECTION("Many inserts / Bloom filter pruning") {
+        for (int i = 0; i < 1000; ++i) {
+            table.Insert(i, i + 1000);
+        }
+
+        for (int i = 0; i < 1000; ++i) {
+            auto* r = table.Search(i);
+            REQUIRE(r != nullptr);
+            REQUIRE((*r)[0] == i + 1000);
+            delete r;
+        }
+
+        auto* r_none = table.Search(123456);
+        REQUIRE(r_none == nullptr);
+    }
+}
+
+TEST_CASE("UnchainedHashTable<std::string> functionality", "[unchained_hash]") {
+    UnchainedHashTable<std::string> table;
+
+    SECTION("Insert and search single string") {
+        table.Insert("hello", 0);
+        auto* result = table.Search("hello");
+        REQUIRE(result != nullptr);
+        REQUIRE(result->size() == 1);
+        REQUIRE((*result)[0] == 0);
+        delete result;
+    }
+
+    SECTION("Search missing string returns nullptr") {
+        auto* result = table.Search("missing");
+        REQUIRE(result == nullptr);
+    }
+
+    SECTION("Insert multiple strings and search") {
+        table.Insert("apple", 1);
+        table.Insert("banana", 2);
+        table.Insert("cherry", 3);
+
+        auto* r1 = table.Search("apple");
+        auto* r2 = table.Search("banana");
+        auto* r3 = table.Search("cherry");
+
+        REQUIRE(r1 != nullptr);
+        REQUIRE((*r1)[0] == 1);
+
+        REQUIRE(r2 != nullptr);
+        REQUIRE((*r2)[0] == 2);
+
+        REQUIRE(r3 != nullptr);
+        REQUIRE((*r3)[0] == 3);
+
+        delete r1;
+        delete r2;
+        delete r3;
+    }
+
+    SECTION("Duplicate strings") {
+        table.Insert("dup", 10);
+        table.Insert("dup", 11);
+        table.Insert("dup", 12);
+
+        auto* result = table.Search("dup");
+        REQUIRE(result != nullptr);
+        REQUIRE(result->size() == 3);
+        REQUIRE((*result)[0] == 10);
+        REQUIRE((*result)[1] == 11);
+        REQUIRE((*result)[2] == 12);
+        delete result;
+    }
+
+    SECTION("Empty string") {
+        table.Insert("", 99);
+        auto* result = table.Search("");
+        REQUIRE(result != nullptr);
+        REQUIRE((*result)[0] == 99);
+        delete result;
+    }
+
+    SECTION("Similar prefixes") {
+        table.Insert("prefix1", 1);
+        table.Insert("prefix2", 2);
+        table.Insert("prefixX", 3);
+
+        auto* r1 = table.Search("prefix1");
+        auto* r2 = table.Search("prefix2");
+        auto* r3 = table.Search("prefixX");
+        auto* r_none = table.Search("prefixY");
+
+        REQUIRE(r1 != nullptr);
+        REQUIRE((*r1)[0] == 1);
+
+        REQUIRE(r2 != nullptr);
+        REQUIRE((*r2)[0] == 2);
+
+        REQUIRE(r3 != nullptr);
+        REQUIRE((*r3)[0] == 3);
+
+        REQUIRE(r_none == nullptr);
+
+        delete r1;
+        delete r2;
+        delete r3;
     }
 }
 
