@@ -22,13 +22,12 @@ jobs:
 
       - name: Configure CMake
         run: |
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -Wno-dev
 
       - name: Build project
         run: |
-          cmake --build build --config Release -j$(nproc)
+          cmake --build build -- -j $(nproc) fast
 
       - name: Run Catch2 tests
         run: |
-          cd build
-          ./unit_tests --durations yes --reporter console
+          ./build/unit_tests
