@@ -1,4 +1,4 @@
-  name: Build and Run Catch2 Tests
+name: Build and Run Catch2 Tests
 
 on:
   push:
