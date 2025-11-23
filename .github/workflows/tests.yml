@@ -2,9 +2,9 @@ name: Build and Run Catch2 Tests
 
 on:
   push:
-    branches: [ main, 'ale' ]
+    branches: [ main, ale ]
   pull_request:
-    branches: [ main, 'ale' ]
+    branches: [ main, ale ]
 
 jobs:
   build-and-test:
@@ -27,6 +27,7 @@ jobs:
       - name: Build project
         run: |
           cmake --build build -- -j $(nproc) fast
+          cmake --build build --target unit_tests -j $(nproc)
 
       - name: Run Catch2 tests
         run: |
