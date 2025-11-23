@@ -2,9 +2,9 @@
 
 on:
   push:
-    branches: [ main, ale ]
+    branches: [ main, 'ale' ]
   pull_request:
-    branches: [ main, ale ]
+    branches: [ main, 'ale' ]
 
 jobs:
   build-and-test:
