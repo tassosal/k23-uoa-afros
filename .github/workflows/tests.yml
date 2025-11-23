@@ -1,10 +1,10 @@
-name: Build and Run Catch2 Tests
+  name: Build and Run Catch2 Tests
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, ale ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, ale ]
 
 jobs:
   build-and-test:
