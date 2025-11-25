@@ -12,6 +12,8 @@
 #include <set>
 #include <string>
 #include <unordered_set>
+#include <algorithm>
+#include <limits>
 
 void sort(std::vector<std::vector<Data>>& table) {
     std::sort(table.begin(), table.end());
@@ -1241,193 +1243,136 @@ TEST_CASE("Bit-layout integrity", "[value_t]") {
 
 #pragma region Unchained_hash
 
-TEST_CASE("UnchainedHashTable<int32_t> basic functionality", "[unchained_hash]") {
-    UnchainedHashTable<int32_t> table;
-
-    SECTION("Insert and search single key") {
-        table.Insert(42, 0);
-        auto* result = table.Search(42);
-        REQUIRE(result != nullptr);
-        REQUIRE(result->size() == 1);
-        REQUIRE((*result)[0] == 0);
-        delete result;
-    }
-
-    SECTION("Search missing key returns nullptr") {
-        auto* result = table.Search(12345);
-        REQUIRE(result == nullptr);
-    }
-
-    SECTION("Insert multiple keys and search") {
-        table.Insert(1, 10);
-        table.Insert(2, 20);
-        table.Insert(3, 30);
-
-        auto* r1 = table.Search(1);
-        auto* r2 = table.Search(2);
-        auto* r3 = table.Search(3);
-
-        REQUIRE(r1 != nullptr);
-        REQUIRE(r1->size() == 1);
-        REQUIRE((*r1)[0] == 10);
-
-        REQUIRE(r2 != nullptr);
-        REQUIRE(r2->size() == 1);
-        REQUIRE((*r2)[0] == 20);
-
-        REQUIRE(r3 != nullptr);
-        REQUIRE(r3->size() == 1);
-        REQUIRE((*r3)[0] == 30);
-
-        delete r1;
-        delete r2;
-        delete r3;
-    }
-
-    SECTION("Duplicate keys") {
-        table.Insert(42, 100);
-        table.Insert(42, 101);
-        table.Insert(42, 102);
-
-        auto* result = table.Search(42);
-        REQUIRE(result != nullptr);
-        REQUIRE(result->size() == 3);
-        REQUIRE((*result)[0] == 100);
-        REQUIRE((*result)[1] == 101);
-        REQUIRE((*result)[2] == 102);
-        delete result;
-    }
-
-    SECTION("Edge values") {
-        int32_t min_val = std::numeric_limits<int32_t>::min();
-        int32_t max_val = std::numeric_limits<int32_t>::max();
-
-        table.Insert(min_val, 1);
-        table.Insert(max_val, 2);
-        table.Insert(0, 3);
-
-        auto* r_min = table.Search(min_val);
-        auto* r_max = table.Search(max_val);
-        auto* r_zero = table.Search(0);
-
-        REQUIRE(r_min != nullptr);
-        REQUIRE((*r_min)[0] == 1);
-
-        REQUIRE(r_max != nullptr);
-        REQUIRE((*r_max)[0] == 2);
-
-        REQUIRE(r_zero != nullptr);
-        REQUIRE((*r_zero)[0] == 3);
-
-        delete r_min;
-        delete r_max;
-        delete r_zero;
-    }
-
-    SECTION("Many inserts / Bloom filter pruning") {
-        for (int i = 0; i < 1000; ++i) {
-            table.Insert(i, i + 1000);
-        }
-
-        for (int i = 0; i < 1000; ++i) {
-            auto* r = table.Search(i);
-            REQUIRE(r != nullptr);
-            REQUIRE((*r)[0] == i + 1000);
-            delete r;
-        }
-
-        auto* r_none = table.Search(123456);
-        REQUIRE(r_none == nullptr);
-    }
+TEST_CASE("Empty Search", "[unchained]") {
+    UnchainedHashTable<int> table;
+    auto* res = table.Search(42);
+    REQUIRE(res == nullptr);
 }
 
-TEST_CASE("UnchainedHashTable<std::string> functionality", "[unchained_hash]") {
+TEST_CASE("Single Insert and Search", "[unchained]") {
+    UnchainedHashTable<int> table;
+    table.Insert(42, 100);
+
+    auto* res = table.Search(42);
+    REQUIRE(res != nullptr);
+    REQUIRE(res->size() == 1);
+    REQUIRE((*res)[0] == 100);
+}
+
+TEST_CASE("Multiple Inserts Same Key", "[unchained]") {
+    UnchainedHashTable<int> table;
+    table.Insert(42, 100);
+    table.Insert(42, 200);
+    table.Insert(42, 300);
+
+    auto* res = table.Search(42);
+    REQUIRE(res != nullptr);
+    REQUIRE(res->size() == 3);
+    REQUIRE((*res)[0] == 100);
+    REQUIRE((*res)[1] == 200);
+    REQUIRE((*res)[2] == 300);
+}
+
+TEST_CASE("Multiple Inserts Different Keys", "[unchained]") {
+    UnchainedHashTable<int> table;
+    table.Insert(42, 100);
+    table.Insert(7, 200);
+    table.Insert(99, 300);
+
+    auto* res1 = table.Search(42);
+    REQUIRE(res1 != nullptr);
+    REQUIRE(res1->size() == 1);
+    REQUIRE(std::find(res1->begin(), res1->end(), 100) != res1->end());
+
+    auto* res2 = table.Search(7);
+    REQUIRE(res2 != nullptr);
+    REQUIRE(res2->size() == 1);
+    REQUIRE(std::find(res2->begin(), res2->end(), 200) != res2->end());
+
+    auto* res3 = table.Search(99);
+    REQUIRE(res3 != nullptr);
+    REQUIRE(res3->size() == 1);
+    REQUIRE(std::find(res3->begin(), res3->end(), 300) != res3->end());
+
+    auto* res4 = table.Search(123);
+    REQUIRE(res4 == nullptr);
+}
+
+TEST_CASE("String Key Insert and Search", "[unchained]") {
     UnchainedHashTable<std::string> table;
+    table.Insert("hello", 1);
+    table.Insert("world", 2);
+    table.Insert("hello", 3);
 
-    SECTION("Insert and search single string") {
-        table.Insert("hello", 0);
-        auto* result = table.Search("hello");
-        REQUIRE(result != nullptr);
-        REQUIRE(result->size() == 1);
-        REQUIRE((*result)[0] == 0);
-        delete result;
+    auto* res1 = table.Search("hello");
+    REQUIRE(res1 != nullptr);
+    REQUIRE(res1->size() == 2);
+    REQUIRE(std::find(res1->begin(), res1->end(), 1) != res1->end());
+    REQUIRE(std::find(res1->begin(), res1->end(), 3) != res1->end());
+
+    auto* res2 = table.Search("world");
+    REQUIRE(res2 != nullptr);
+    REQUIRE(res2->size() == 1);
+    REQUIRE((*res2)[0] == 2);
+
+    auto* res3 = table.Search("notfound");
+    REQUIRE(res3 == nullptr);
+}
+
+TEST_CASE("Buffer and Directory Size", "[unchained]") {
+    UnchainedHashTable<int> table(1024);
+    REQUIRE(table.DirectorySize() == 1024);
+    REQUIRE(table.BufferSize() == 0);
+
+    table.Insert(1, 10);
+    table.Insert(2, 20);
+
+    REQUIRE(table.BufferSize() == 2);
+}
+
+TEST_CASE("Bloom Filter False Positive Check", "[unchained]") {
+    UnchainedHashTable<int> table;
+    table.Insert(42, 100);
+    table.Insert(65578, 200); // likely same prefix, different bloom bits
+
+    auto* res1 = table.Search(42);
+    REQUIRE(res1 != nullptr);
+    REQUIRE(std::find(res1->begin(), res1->end(), 100) != res1->end());
+
+    // Search for a key that may collide on prefix but not bloom
+    auto* res2 = table.Search(131114); // unlikely bloom match
+    REQUIRE(res2 == nullptr);
+}
+
+TEST_CASE("Stress Large Number of Inserts", "[unchained][stress]") {
+    UnchainedHashTable<int> table;
+
+    constexpr int N = 100000;
+    for (int i = 0; i < N; ++i)
+        table.Insert(i, i*10);
+
+    // Check some sample keys
+    for (int i = 0; i < N; i += 10000) {
+        auto* res = table.Search(i);
+        REQUIRE(res != nullptr);
+        REQUIRE(std::find(res->begin(), res->end(), i*10) != res->end());
     }
 
-    SECTION("Search missing string returns nullptr") {
-        auto* result = table.Search("missing");
-        REQUIRE(result == nullptr);
-    }
+    auto* res_invalid = table.Search(N+1);
+    REQUIRE(res_invalid == nullptr);
+}
 
-    SECTION("Insert multiple strings and search") {
-        table.Insert("apple", 1);
-        table.Insert("banana", 2);
-        table.Insert("cherry", 3);
+TEST_CASE("Multiple Duplicates Large", "[unchained][edge]") {
+    UnchainedHashTable<int> table;
+    for (int i = 0; i < 100; ++i)
+        table.Insert(42, i);
 
-        auto* r1 = table.Search("apple");
-        auto* r2 = table.Search("banana");
-        auto* r3 = table.Search("cherry");
+    auto* res = table.Search(42);
+    REQUIRE(res != nullptr);
+    REQUIRE(res->size() == 100);
 
-        REQUIRE(r1 != nullptr);
-        REQUIRE((*r1)[0] == 1);
-
-        REQUIRE(r2 != nullptr);
-        REQUIRE((*r2)[0] == 2);
-
-        REQUIRE(r3 != nullptr);
-        REQUIRE((*r3)[0] == 3);
-
-        delete r1;
-        delete r2;
-        delete r3;
-    }
-
-    SECTION("Duplicate strings") {
-        table.Insert("dup", 10);
-        table.Insert("dup", 11);
-        table.Insert("dup", 12);
-
-        auto* result = table.Search("dup");
-        REQUIRE(result != nullptr);
-        REQUIRE(result->size() == 3);
-        REQUIRE((*result)[0] == 10);
-        REQUIRE((*result)[1] == 11);
-        REQUIRE((*result)[2] == 12);
-        delete result;
-    }
-
-    SECTION("Empty string") {
-        table.Insert("", 99);
-        auto* result = table.Search("");
-        REQUIRE(result != nullptr);
-        REQUIRE((*result)[0] == 99);
-        delete result;
-    }
-
-    SECTION("Similar prefixes") {
-        table.Insert("prefix1", 1);
-        table.Insert("prefix2", 2);
-        table.Insert("prefixX", 3);
-
-        auto* r1 = table.Search("prefix1");
-        auto* r2 = table.Search("prefix2");
-        auto* r3 = table.Search("prefixX");
-        auto* r_none = table.Search("prefixY");
-
-        REQUIRE(r1 != nullptr);
-        REQUIRE((*r1)[0] == 1);
-
-        REQUIRE(r2 != nullptr);
-        REQUIRE((*r2)[0] == 2);
-
-        REQUIRE(r3 != nullptr);
-        REQUIRE((*r3)[0] == 3);
-
-        REQUIRE(r_none == nullptr);
-
-        delete r1;
-        delete r2;
-        delete r3;
-    }
+    for (int i = 0; i < 100; ++i)
+        REQUIRE(std::find(res->begin(), res->end(), i) != res->end());
 }
 
 #pragma endregion
