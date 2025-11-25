@@ -1237,6 +1237,56 @@ TEST_CASE("Bit-layout integrity", "[value_t]") {
     }
 }
 
+TEST_CASE("Null value_t behaves consistently in comparison", "[value_t]") {
+
+    value_t n = make_null_value();
+    value_t x = make_int32_value(10);
+
+    // Whatever your design is — these properties must hold
+    REQUIRE(is_null(n));
+    REQUIRE(!is_null(x));
+
+    // Compare nulls must not crash
+    REQUIRE_NOTHROW( (void)(n == n) );
+    REQUIRE_NOTHROW( (void)(n == x) );
+}
+
+TEST_CASE("StringRef payload never leaks into tag bits", "[value_t]") {
+
+    value_t v = make_string_ref(1,1,1,1);
+
+    uint64_t tag     = (v & TAG_MASK) >> TAG_SHIFT;
+    uint64_t payload = (v & PAYLOAD_MASK);
+
+    REQUIRE(tag == (uint64_t)ValueTag::StringRef);
+
+    // top two payload bits must be 0 (62-bit payload max)
+    REQUIRE((payload >> 62) == 0);
+}
+
+TEST_CASE("StringRef rejects out-of-range fields", "[value_t]") {
+
+    REQUIRE_THROWS_AS(
+        make_string_ref((1u << TABLE_BITS), 0, 0, 0),
+        std::out_of_range
+    );
+
+    REQUIRE_THROWS_AS(
+        make_string_ref(0, (1u << COL_BITS), 0, 0),
+        std::out_of_range
+    );
+
+    REQUIRE_THROWS_AS(
+        make_string_ref(0, 0, (1ULL << PAGE_BITS), 0),
+        std::out_of_range
+    );
+
+    REQUIRE_THROWS_AS(
+        make_string_ref(0, 0, 0, (1u << OFF_BITS)),
+        std::out_of_range
+    );
+}
+
 #pragma endregion
 
 // Unchained hash //
