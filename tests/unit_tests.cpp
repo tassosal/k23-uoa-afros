@@ -1123,13 +1123,15 @@ TEST_CASE("CuckooHashTable Rehash rebuilds table correctly", "[cuckoo]""[rehash]
 
 TEST_CASE("Null values behave correctly", "[value_t]") {
 
-    value_t v = make_null_value();
+    value_t v = make_null_value(); // Create a null value
 
     SECTION("is_null returns true") {
+        // Verify that the value is recognized as null
         REQUIRE(is_null(v));
     }
 
     SECTION("other type checks return false") {
+        // Null value should not be mistakenly identified as another type
         REQUIRE(!is_int32(v));
         REQUIRE(!is_string_ref(v));
     }
@@ -1138,12 +1140,14 @@ TEST_CASE("Null values behave correctly", "[value_t]") {
 TEST_CASE("Int32 encoding and decoding works", "[value_t]") {
 
     SECTION("Positive number") {
+        // Encode a positive integer and check round-trip
         value_t v = make_int32_value(123456);
         REQUIRE(is_int32(v));
         REQUIRE(get_int32(v) == 123456);
     }
 
     SECTION("Negative number survives round trip") {
+        // Encode a negative integer and check round-trip
         int32_t x = -987654;
         value_t v = make_int32_value(x);
         REQUIRE(is_int32(v));
@@ -1151,6 +1155,7 @@ TEST_CASE("Int32 encoding and decoding works", "[value_t]") {
     }
 
     SECTION("Calling get_int32 on non-int32 throws") {
+        // Should throw if the value is not an int32
         value_t v = make_null_value();
         REQUIRE_THROWS_AS(get_int32(v), std::runtime_error);
     }
@@ -1159,6 +1164,7 @@ TEST_CASE("Int32 encoding and decoding works", "[value_t]") {
 TEST_CASE("StringRef encoding and decoding works", "[value_t]") {
 
     SECTION("Valid fields encode and decode exactly") {
+        // Encode and decode a StringRef value and verify all fields
         uint32_t table = 17;
         uint32_t col   = 3;
         uint64_t page  = 12345678ULL;
@@ -1181,6 +1187,7 @@ TEST_CASE("StringRef encoding and decoding works", "[value_t]") {
     }
 
     SECTION("decode_string_ref on wrong tag throws") {
+        // Decoding a non-StringRef should fail
         value_t v = make_int32_value(99);
         uint32_t t,c,o;
         uint64_t p;
@@ -1188,50 +1195,31 @@ TEST_CASE("StringRef encoding and decoding works", "[value_t]") {
     }
 
     SECTION("Field overflow triggers exception") {
-        // Exceed TABLE_BITS
-        REQUIRE_THROWS_AS(
-            make_string_ref((1u << TABLE_BITS), 0, 0, 0),
-            std::out_of_range
-        );
-
-        // Exceed COL_BITS
-        REQUIRE_THROWS_AS(
-            make_string_ref(0, (1u << COL_BITS), 0, 0),
-            std::out_of_range
-        );
-
-        // Exceed PAGE_BITS
-        REQUIRE_THROWS_AS(
-            make_string_ref(0, 0, (1ULL << PAGE_BITS), 0),
-            std::out_of_range
-        );
-
-        // Exceed OFF_BITS
-        REQUIRE_THROWS_AS(
-            make_string_ref(0, 0, 0, (1u << OFF_BITS)),
-            std::out_of_range
-        );
+        // Creating a StringRef with values beyond bit limits should throw
+        REQUIRE_THROWS_AS(make_string_ref((1u << TABLE_BITS), 0, 0, 0), std::out_of_range);
+        REQUIRE_THROWS_AS(make_string_ref(0, (1u << COL_BITS), 0, 0), std::out_of_range);
+        REQUIRE_THROWS_AS(make_string_ref(0, 0, (1ULL << PAGE_BITS), 0), std::out_of_range);
+        REQUIRE_THROWS_AS(make_string_ref(0, 0, 0, (1u << OFF_BITS)), std::out_of_range);
     }
 }
 
 TEST_CASE("Bit-layout integrity", "[value_t]") {
 
     SECTION("StringRef never overwrites tag bits") {
+        // Ensure payload does not overwrite tag bits
         value_t v = make_string_ref(1,1,1,1);
-
-        // Extract tag bits and payload bits
         uint64_t tag      = (v & TAG_MASK) >> TAG_SHIFT;
         uint64_t payload  = (v & PAYLOAD_MASK);
 
         REQUIRE(tag == (uint64_t)ValueTag::StringRef);
 
-        // Payload must fit only in lower 62 bits
+        // Check that payload fits within allowed 62 bits
         REQUIRE((payload >> 62) == 0);
     }
 
     SECTION("Int32 payload stays in lower 32 bits") {
+        // Int32 values should occupy only lower 32 bits of payload
         value_t v = make_int32_value(123);
-
         uint64_t payload = v & PAYLOAD_MASK;
         REQUIRE((payload >> 32) == 0); // upper bits zero
     }
@@ -1242,49 +1230,109 @@ TEST_CASE("Null value_t behaves consistently in comparison", "[value_t]") {
     value_t n = make_null_value();
     value_t x = make_int32_value(10);
 
-    // Whatever your design is — these properties must hold
+    // Null and non-null identification
     REQUIRE(is_null(n));
     REQUIRE(!is_null(x));
 
-    // Compare nulls must not crash
+    // Comparisons with null values should not crash
     REQUIRE_NOTHROW( (void)(n == n) );
     REQUIRE_NOTHROW( (void)(n == x) );
 }
 
 TEST_CASE("StringRef payload never leaks into tag bits", "[value_t]") {
 
+    // Check that payload does not affect tag bits
     value_t v = make_string_ref(1,1,1,1);
-
     uint64_t tag     = (v & TAG_MASK) >> TAG_SHIFT;
     uint64_t payload = (v & PAYLOAD_MASK);
 
     REQUIRE(tag == (uint64_t)ValueTag::StringRef);
 
-    // top two payload bits must be 0 (62-bit payload max)
+    // Top two bits of payload must be 0
     REQUIRE((payload >> 62) == 0);
 }
 
 TEST_CASE("StringRef rejects out-of-range fields", "[value_t]") {
+    // Already tested above, redundancy for safety
+    REQUIRE_THROWS_AS(make_string_ref((1u << TABLE_BITS), 0, 0, 0), std::out_of_range);
+    REQUIRE_THROWS_AS(make_string_ref(0, (1u << COL_BITS), 0, 0), std::out_of_range);
+    REQUIRE_THROWS_AS(make_string_ref(0, 0, (1ULL << PAGE_BITS), 0), std::out_of_range);
+    REQUIRE_THROWS_AS(make_string_ref(0, 0, 0, (1u << OFF_BITS)), std::out_of_range);
+}
 
-    REQUIRE_THROWS_AS(
-        make_string_ref((1u << TABLE_BITS), 0, 0, 0),
-        std::out_of_range
-    );
+TEST_CASE("Int32 extreme values", "[value_t]") {
+    // Test max and min 32-bit signed integers
+    int32_t max_val = std::numeric_limits<int32_t>::max();
+    int32_t min_val = std::numeric_limits<int32_t>::min();
 
-    REQUIRE_THROWS_AS(
-        make_string_ref(0, (1u << COL_BITS), 0, 0),
-        std::out_of_range
-    );
+    value_t vmax = make_int32_value(max_val);
+    value_t vmin = make_int32_value(min_val);
 
-    REQUIRE_THROWS_AS(
-        make_string_ref(0, 0, (1ULL << PAGE_BITS), 0),
-        std::out_of_range
-    );
+    REQUIRE(is_int32(vmax));
+    REQUIRE(is_int32(vmin));
+    REQUIRE(get_int32(vmax) == max_val);
+    REQUIRE(get_int32(vmin) == min_val);
+}
 
-    REQUIRE_THROWS_AS(
-        make_string_ref(0, 0, 0, (1u << OFF_BITS)),
-        std::out_of_range
-    );
+TEST_CASE("Null vs other types comparison", "[value_t]") {
+    // Ensure nulls are distinct from other types
+    value_t n = make_null_value();
+    value_t i = make_int32_value(42);
+    value_t s = make_string_ref(0,0,0,0);
+
+    REQUIRE(n != i);
+    REQUIRE(n != s);
+    REQUIRE(i != n);
+    REQUIRE(s != n);
+}
+
+TEST_CASE("StringRef zero fields", "[value_t]") {
+    // Test StringRef with all fields zero
+    value_t v = make_string_ref(0, 0, 0, 0);
+    REQUIRE(is_string_ref(v));
+
+    uint32_t t,c,o;
+    uint64_t p;
+    decode_string_ref(v, t, c, p, o);
+
+    REQUIRE(t == 0);
+    REQUIRE(c == 0);
+    REQUIRE(p == 0);
+    REQUIRE(o == 0);
+}
+
+TEST_CASE("StringRef max allowed fields", "[value_t]") {
+    // Test StringRef with maximum allowed values in each field
+    value_t v = make_string_ref((1u << TABLE_BITS)-1,
+                                (1u << COL_BITS)-1,
+                                (1ULL << PAGE_BITS)-1,
+                                (1u << OFF_BITS)-1);
+    REQUIRE(is_string_ref(v));
+
+    uint32_t t,c,o;
+    uint64_t p;
+    decode_string_ref(v, t, c, p, o);
+
+    REQUIRE(t == (1u << TABLE_BITS)-1);
+    REQUIRE(c == (1u << COL_BITS)-1);
+    REQUIRE(p == (1ULL << PAGE_BITS)-1);
+    REQUIRE(o == (1u << OFF_BITS)-1);
+}
+
+TEST_CASE("Random Int32 round-trip", "[value_t]") {
+    // Fuzz test: check random Int32 values for round-trip correctness
+    for(int i=0;i<1000;i++){
+        int32_t x = rand();
+        value_t v = make_int32_value(x);
+        REQUIRE(get_int32(v) == x);
+    }
+}
+
+TEST_CASE("StringRef tag vs zero payload", "[value_t]") {
+    // Verify tag bits remain correct even if payload is zero
+    value_t v = make_string_ref(0,0,0,0);
+    uint64_t tag = (v & TAG_MASK) >> TAG_SHIFT;
+    REQUIRE(tag == (uint64_t)ValueTag::StringRef);
 }
 
 #pragma endregion
