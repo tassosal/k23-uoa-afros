@@ -1425,6 +1425,8 @@ TEST_CASE("Buffer and Directory Size", "[unchained]") {
     table.Insert(1, 10);
     table.Insert(2, 20);
 
+    table.Finalize();
+
     REQUIRE(table.BufferSize() == 2);
 }
 
