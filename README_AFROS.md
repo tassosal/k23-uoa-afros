@@ -31,6 +31,8 @@ Run:
 time ./build/fast plans.json
 
 
+#### PART 1 ####
+
 
 Κατανομή ομάδας:
 
@@ -180,3 +182,41 @@ Total runtime: 210052 ms
 real    4m8.865s
 user    4m16.347s
 sys     0m23.159s
+
+
+#### PART 2 ####
+
+
+Runtimes (Executing the execute.cpp of 1.2 task):
+
+Robinhood:
+
+Total runtime: 148090 ms
+
+real    2m53.105s
+user    2m57.562s
+sys     0m25.084s
+
+Hopscotch:
+
+Total runtime: 180693 ms
+
+real    3m24.702s
+user    3m26.796s
+sys     0m25.723s
+
+Cuckoo:
+
+Total runtime: 156133 ms
+
+real    2m59.234s
+user    3m3.562s
+sys     0m23.605s
+
+Unchained:
+
+Total runtime: 148863 ms
+
+real    2m50.266s
+user    2m51.439s
+sys     0m27.303s
