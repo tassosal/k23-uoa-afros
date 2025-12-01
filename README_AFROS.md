@@ -21,7 +21,9 @@ cmake -S . -B build -DHASH_IMPLEMENTATION=HOPSCOTCH
             or
 cmake -S . -B build -DHASH_IMPLEMENTATION=ROBIN
             or
-cmake -S . -B build -DHASH_IMPLEMENTATION=CUCKOO            
+cmake -S . -B build -DHASH_IMPLEMENTATION=CUCKOO   
+            or
+cmake -S . -B build -DHASH_IMPLEMENTATION=UNCHAINED         
 
 cmake --build build -- -j $(nproc) fast
 

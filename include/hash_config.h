@@ -15,6 +15,11 @@
     template <class T>
     using HashTable = CuckooHashTable<T>;
 
+    #elif defined(HASH_UNCHAINED)
+    #include "../include/unchained_hash.h"
+    template <class T>
+    using HashTable = UnchainedHashTable<T>;
+
     #else
     #error "No hash implementation selected (HASH_ROBIN / HASH_HOPSCOTCH / HASH_CUCKOO)"
     #endif

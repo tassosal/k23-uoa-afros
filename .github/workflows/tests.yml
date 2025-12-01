@@ -2,9 +2,9 @@ name: Build and Run Catch2 Tests
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, ale ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, ale ]
 
 jobs:
   build-and-test:
@@ -15,20 +15,21 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Install dependencies
-        run: |
-          sudo apt update
-          sudo apt install -y cmake g++ make
+      # - name: Install dependencies
+      #   run: |
+      #     sudo apt update
+      #     sudo apt install -y cmake g++ make
 
       - name: Configure CMake
         run: |
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -Wno-dev
 
       - name: Build project
         run: |
-          cmake --build build --config Release -j$(nproc)
+          cmake --build build -- -j $(nproc) fast
+          cmake --build build --target unit_tests -j $(nproc)
 
       - name: Run Catch2 tests
         run: |
           cd build
-          ./unit_tests --durations yes --reporter console
+          ./unit_tests 
