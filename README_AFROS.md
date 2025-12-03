@@ -31,8 +31,10 @@ Run:
 time ./build/fast plans.json
 
 
-#### PART 1 ####
 
+
+
+###### PART 1 ######
 
 Κατανομή ομάδας:
 
@@ -184,8 +186,10 @@ user    4m16.347s
 sys     0m23.159s
 
 
-#### PART 2 ####
 
+
+
+###### PART 2 ######
 
 Runtimes (Executing the execute.cpp of 1.2 task):
 
@@ -220,3 +224,15 @@ Total runtime: 148863 ms
 real    2m50.266s
 user    2m51.439s
 sys     0m27.303s
+
+
+
+
+
+Runtimes (Executing the execute.cpp of task 2):
+
+Total runtime: 56356 ms
+
+real    1m19.190s
+user    1m6.973s
+sys     0m11.772s

@@ -21,5 +21,5 @@
     using HashTable = UnchainedHashTable<T>;
 
     #else
-    #error "No hash implementation selected (HASH_ROBIN / HASH_HOPSCOTCH / HASH_CUCKOO)"
+    #error "No hash implementation selected (HASH_ROBIN / HASH_HOPSCOTCH / HASH_CUCKOO / HASH_UNCHAINED)"
     #endif
