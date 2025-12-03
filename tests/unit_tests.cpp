@@ -9,6 +9,7 @@
 #include "../include/hash_config.h"
 #include "../include/value_t.h"
 #include "../include/unchained_hash.h"
+#include "../include/column_store.h"
 #include <set>
 #include <string>
 #include <unordered_set>
@@ -599,7 +600,6 @@ TEST_CASE("Sequential collisions", "[robinhood]") {
 
 #pragma endregion
 
-
 // Hopscotch Hash Unit-Tests //
 
 #pragma region Hopscotch
@@ -879,7 +879,6 @@ TEST_CASE("setNeighborhoodBit correctly updates neighborhood_info bitset", "[hop
 
 
 #pragma endregion
-
 
 // Cuckoo hash unit-tests //
 
@@ -1473,6 +1472,53 @@ TEST_CASE("Multiple Duplicates Large", "[unchained][edge]") {
 
     for (int i = 0; i < 100; ++i)
         REQUIRE(std::find(res->begin(), res->end(), i) != res->end());
+}
+
+#pragma endregion
+
+// Column Store (Task 2) //
+
+#pragma region Column Store (Task 2)
+
+TEST_CASE("column_page_t: basic push and read", "[columnar]") {
+    Contest::column_page_t page;
+
+    REQUIRE(page.count == 0);
+    REQUIRE(page.data.size() == 0);
+
+    page.push_back(make_int32_value(10));
+    page.push_back(make_int32_value(20));
+
+    REQUIRE(page.count == 2);
+    REQUIRE(get_int32(page[0]) == 10);
+    REQUIRE(get_int32(page[1]) == 20);
+}
+
+TEST_CASE("column_t: append and get", "[columnar]") {
+    Contest::column_t col;
+
+    REQUIRE(col.num_rows() == 0);
+
+    col.append(make_int32_value(7));
+    col.append(make_int32_value(9));
+
+    REQUIRE(col.num_rows() == 2);
+    REQUIRE(get_int32(col.get(0)) == 7);
+    REQUIRE(get_int32(col.get(1)) == 9);
+}
+
+TEST_CASE("column_t: automatic page allocation", "[columnar]") {
+    Contest::column_t col;
+
+    size_t N = Contest::PAGE_CAPACITY + 5;
+    for (size_t i = 0; i < N; i++)
+        col.append(make_int32_value((int)i));
+
+    REQUIRE(col.pages.size() == 2);
+    REQUIRE(col.num_rows() == N);
+
+    REQUIRE(get_int32(col.get(0)) == 0);
+    REQUIRE(get_int32(col.get(Contest::PAGE_CAPACITY)) == (int)Contest::PAGE_CAPACITY);
 }
 
 #pragma endregion
