@@ -96,6 +96,7 @@ endmacro()
 add_hash_target(run_robin HASH_ROBIN)
 add_hash_target(run_hopscotch HASH_HOPSCOTCH)
 add_hash_target(run_cuckoo HASH_CUCKOO)
+add_hash_target(run_unchained HASH_UNCHAINED)
 
 # ---------------------------
 # Standard targets
