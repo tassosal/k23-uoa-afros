@@ -191,7 +191,7 @@ sys     0m23.159s
 
 ###### PART 2 ######
 
-1.1
+Task 1.1
 
 Runtimes (Executing the execute.cpp of 1.1 task):
 
@@ -211,7 +211,7 @@ real    2m45.148s
 user    2m50.657s
 sys     0m24.592s
 
-1.2
+Task 1.2
 
 Runtimes (Executing the execute.cpp of 1.2 task):
 
@@ -223,33 +223,15 @@ real    2m53.105s
 user    2m57.562s
 sys     0m25.084s
 
-Hopscotch:
-
-Total runtime: 180693 ms
-
-real    3m24.702s
-user    3m26.796s
-sys     0m25.723s
-
-Cuckoo:
-
-Total runtime: 156133 ms
-
-real    2m59.234s
-user    3m3.562s
-sys     0m23.605s
-
 Unchained:
 
-Total runtime: 148863 ms
+Total runtime: 146595 ms
 
-real    2m50.266s
-user    2m51.439s
-sys     0m27.303s
+real    2m51.290s
+user    2m52.651s
+sys     0m29.415s
 
-
-
-
+Task 2
 
 Runtimes (Executing the execute.cpp of task 2):
 
