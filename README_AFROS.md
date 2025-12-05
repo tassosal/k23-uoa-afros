@@ -235,8 +235,8 @@ Task 2
 
 Runtimes (Executing the execute.cpp of task 2):
 
-Total runtime: 56356 ms
+Total runtime: 52052 ms
 
-real    1m19.190s
-user    1m6.973s
-sys     0m11.772s
+real    1m20.774s
+user    1m8.025s
+sys     0m11.335s
