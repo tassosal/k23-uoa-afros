@@ -191,6 +191,28 @@ sys     0m23.159s
 
 ###### PART 2 ######
 
+1.1
+
+Runtimes (Executing the execute.cpp of 1.1 task):
+
+Robinhood:
+
+Total runtime: 142212 ms
+
+real    2m44.438s
+user    2m50.636s
+sys     0m24.442s
+
+Unchained:
+
+Total runtime: 139282 ms
+
+real    2m45.148s
+user    2m50.657s
+sys     0m24.592s
+
+1.2
+
 Runtimes (Executing the execute.cpp of 1.2 task):
 
 Robinhood:

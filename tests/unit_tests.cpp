@@ -1125,12 +1125,12 @@ TEST_CASE("Null values behave correctly", "[value_t]") {
     value_t v = make_null_value(); // Create a null value
 
     SECTION("is_null returns true") {
-        // Verify that the value is recognized as null
+        // Verify that the null check correctly identifies a null value
         REQUIRE(is_null(v));
     }
 
     SECTION("other type checks return false") {
-        // Null value should not be mistakenly identified as another type
+        // Null should not be identified as int32 or StringRef
         REQUIRE(!is_int32(v));
         REQUIRE(!is_string_ref(v));
     }
@@ -1139,14 +1139,14 @@ TEST_CASE("Null values behave correctly", "[value_t]") {
 TEST_CASE("Int32 encoding and decoding works", "[value_t]") {
 
     SECTION("Positive number") {
-        // Encode a positive integer and check round-trip
+        // Encode a positive number into value_t and decode it back
         value_t v = make_int32_value(123456);
-        REQUIRE(is_int32(v));
-        REQUIRE(get_int32(v) == 123456);
+        REQUIRE(is_int32(v));            // Tag must match Int32
+        REQUIRE(get_int32(v) == 123456); // Payload must decode correctly
     }
 
     SECTION("Negative number survives round trip") {
-        // Encode a negative integer and check round-trip
+        // Ensure signed negative values are preserved correctly in payload
         int32_t x = -987654;
         value_t v = make_int32_value(x);
         REQUIRE(is_int32(v));
@@ -1154,7 +1154,7 @@ TEST_CASE("Int32 encoding and decoding works", "[value_t]") {
     }
 
     SECTION("Calling get_int32 on non-int32 throws") {
-        // Should throw if the value is not an int32
+        // Attempt to decode an Int32 from a non-int32 value must throw
         value_t v = make_null_value();
         REQUIRE_THROWS_AS(get_int32(v), std::runtime_error);
     }
@@ -1163,20 +1163,23 @@ TEST_CASE("Int32 encoding and decoding works", "[value_t]") {
 TEST_CASE("StringRef encoding and decoding works", "[value_t]") {
 
     SECTION("Valid fields encode and decode exactly") {
-        // Encode and decode a StringRef value and verify all fields
+        // Test complete round-trip for StringRef fields
         uint32_t table = 17;
         uint32_t col   = 3;
         uint64_t page  = 12345678ULL;
         uint32_t off   = 55;
 
+        // Encode the fields into value_t
         value_t v = make_string_ref(table, col, page, off);
 
         REQUIRE(is_string_ref(v));
 
+        // Output storage for decoded values
         uint32_t out_table, out_col;
         uint64_t out_page;
         uint32_t out_off;
 
+        // Decode the StringRef and verify perfect equality
         decode_string_ref(v, out_table, out_col, out_page, out_off);
 
         REQUIRE(out_table == table);
@@ -1186,7 +1189,7 @@ TEST_CASE("StringRef encoding and decoding works", "[value_t]") {
     }
 
     SECTION("decode_string_ref on wrong tag throws") {
-        // Decoding a non-StringRef should fail
+        // Attempting to decode non-StringRef must throw an error
         value_t v = make_int32_value(99);
         uint32_t t,c,o;
         uint64_t p;
@@ -1194,7 +1197,7 @@ TEST_CASE("StringRef encoding and decoding works", "[value_t]") {
     }
 
     SECTION("Field overflow triggers exception") {
-        // Creating a StringRef with values beyond bit limits should throw
+        // Values beyond assigned bit ranges must cause exceptions
         REQUIRE_THROWS_AS(make_string_ref((1u << TABLE_BITS), 0, 0, 0), std::out_of_range);
         REQUIRE_THROWS_AS(make_string_ref(0, (1u << COL_BITS), 0, 0), std::out_of_range);
         REQUIRE_THROWS_AS(make_string_ref(0, 0, (1ULL << PAGE_BITS), 0), std::out_of_range);
@@ -1205,22 +1208,23 @@ TEST_CASE("StringRef encoding and decoding works", "[value_t]") {
 TEST_CASE("Bit-layout integrity", "[value_t]") {
 
     SECTION("StringRef never overwrites tag bits") {
-        // Ensure payload does not overwrite tag bits
+        // Ensure StringRef encoding never contaminates the top 2 tag bits
         value_t v = make_string_ref(1,1,1,1);
         uint64_t tag      = (v & TAG_MASK) >> TAG_SHIFT;
         uint64_t payload  = (v & PAYLOAD_MASK);
 
         REQUIRE(tag == (uint64_t)ValueTag::StringRef);
 
-        // Check that payload fits within allowed 62 bits
+        // Payload occupies only lower 62 bits
         REQUIRE((payload >> 62) == 0);
     }
 
     SECTION("Int32 payload stays in lower 32 bits") {
-        // Int32 values should occupy only lower 32 bits of payload
+        // 32-bit values must not overflow beyond their 32 payload bits
         value_t v = make_int32_value(123);
         uint64_t payload = v & PAYLOAD_MASK;
-        REQUIRE((payload >> 32) == 0); // upper bits zero
+
+        REQUIRE((payload >> 32) == 0); // Ensure no upper garbage bits
     }
 }
 
@@ -1229,30 +1233,30 @@ TEST_CASE("Null value_t behaves consistently in comparison", "[value_t]") {
     value_t n = make_null_value();
     value_t x = make_int32_value(10);
 
-    // Null and non-null identification
+    // Sanity checks on null identification
     REQUIRE(is_null(n));
     REQUIRE(!is_null(x));
 
-    // Comparisons with null values should not crash
+    // Ensure comparing null values never throws
     REQUIRE_NOTHROW( (void)(n == n) );
     REQUIRE_NOTHROW( (void)(n == x) );
 }
 
 TEST_CASE("StringRef payload never leaks into tag bits", "[value_t]") {
 
-    // Check that payload does not affect tag bits
+    // Additional check confirming payload cannot overwrite tag
     value_t v = make_string_ref(1,1,1,1);
     uint64_t tag     = (v & TAG_MASK) >> TAG_SHIFT;
     uint64_t payload = (v & PAYLOAD_MASK);
 
     REQUIRE(tag == (uint64_t)ValueTag::StringRef);
 
-    // Top two bits of payload must be 0
+    // Ensure top payload bits are zero because payload fits in 62 bits
     REQUIRE((payload >> 62) == 0);
 }
 
 TEST_CASE("StringRef rejects out-of-range fields", "[value_t]") {
-    // Already tested above, redundancy for safety
+    // Re-test boundary correctness; defensive redundancy
     REQUIRE_THROWS_AS(make_string_ref((1u << TABLE_BITS), 0, 0, 0), std::out_of_range);
     REQUIRE_THROWS_AS(make_string_ref(0, (1u << COL_BITS), 0, 0), std::out_of_range);
     REQUIRE_THROWS_AS(make_string_ref(0, 0, (1ULL << PAGE_BITS), 0), std::out_of_range);
@@ -1260,7 +1264,7 @@ TEST_CASE("StringRef rejects out-of-range fields", "[value_t]") {
 }
 
 TEST_CASE("Int32 extreme values", "[value_t]") {
-    // Test max and min 32-bit signed integers
+    // Test round-trip behavior for the extreme ends of signed 32-bit integers
     int32_t max_val = std::numeric_limits<int32_t>::max();
     int32_t min_val = std::numeric_limits<int32_t>::min();
 
@@ -1274,7 +1278,7 @@ TEST_CASE("Int32 extreme values", "[value_t]") {
 }
 
 TEST_CASE("Null vs other types comparison", "[value_t]") {
-    // Ensure nulls are distinct from other types
+    // Ensure null representation is distinct from other tagged types
     value_t n = make_null_value();
     value_t i = make_int32_value(42);
     value_t s = make_string_ref(0,0,0,0);
@@ -1286,12 +1290,14 @@ TEST_CASE("Null vs other types comparison", "[value_t]") {
 }
 
 TEST_CASE("StringRef zero fields", "[value_t]") {
-    // Test StringRef with all fields zero
+    // Check StringRef with all fields equal to zero
     value_t v = make_string_ref(0, 0, 0, 0);
     REQUIRE(is_string_ref(v));
 
     uint32_t t,c,o;
     uint64_t p;
+
+    // Decode and ensure all come back as zero
     decode_string_ref(v, t, c, p, o);
 
     REQUIRE(t == 0);
@@ -1301,7 +1307,7 @@ TEST_CASE("StringRef zero fields", "[value_t]") {
 }
 
 TEST_CASE("StringRef max allowed fields", "[value_t]") {
-    // Test StringRef with maximum allowed values in each field
+    // Test StringRef encoding using maximum allowed values per field
     value_t v = make_string_ref((1u << TABLE_BITS)-1,
                                 (1u << COL_BITS)-1,
                                 (1ULL << PAGE_BITS)-1,
@@ -1312,6 +1318,7 @@ TEST_CASE("StringRef max allowed fields", "[value_t]") {
     uint64_t p;
     decode_string_ref(v, t, c, p, o);
 
+    // All fields should decode exactly to max values
     REQUIRE(t == (1u << TABLE_BITS)-1);
     REQUIRE(c == (1u << COL_BITS)-1);
     REQUIRE(p == (1ULL << PAGE_BITS)-1);
@@ -1319,7 +1326,7 @@ TEST_CASE("StringRef max allowed fields", "[value_t]") {
 }
 
 TEST_CASE("Random Int32 round-trip", "[value_t]") {
-    // Fuzz test: check random Int32 values for round-trip correctness
+    // Fuzz test: 1000 random values must encode and decode correctly
     for(int i=0;i<1000;i++){
         int32_t x = rand();
         value_t v = make_int32_value(x);
@@ -1328,7 +1335,7 @@ TEST_CASE("Random Int32 round-trip", "[value_t]") {
 }
 
 TEST_CASE("StringRef tag vs zero payload", "[value_t]") {
-    // Verify tag bits remain correct even if payload is zero
+    // Ensure StringRef with fully zero payload still has correct tag bits
     value_t v = make_string_ref(0,0,0,0);
     uint64_t tag = (v & TAG_MASK) >> TAG_SHIFT;
     REQUIRE(tag == (uint64_t)ValueTag::StringRef);
@@ -1341,41 +1348,57 @@ TEST_CASE("StringRef tag vs zero payload", "[value_t]") {
 #pragma region Unchained_hash
 
 TEST_CASE("Empty Search", "[unchained]") {
+    // Create an empty hash table and search for a key that has never been inserted.
     UnchainedHashTable<int> table;
     auto* res = table.Search(42);
+
+    // Expect no result because the table is empty.
     REQUIRE(res == nullptr);
 }
 
 TEST_CASE("Single Insert and Search", "[unchained]") {
+    // Insert one key-value pair and ensure it can be found.
     UnchainedHashTable<int> table;
     table.Insert(42, 100);
 
     auto* res = table.Search(42);
+
+    // The returned vector pointer must not be null
     REQUIRE(res != nullptr);
+
+    // Only one value must be stored for this key
     REQUIRE(res->size() == 1);
+
+    // Check that the stored value is correct
     REQUIRE((*res)[0] == 100);
 }
 
 TEST_CASE("Multiple Inserts Same Key", "[unchained]") {
+    // Insert multiple values under the same key and verify all are stored.
     UnchainedHashTable<int> table;
     table.Insert(42, 100);
     table.Insert(42, 200);
     table.Insert(42, 300);
 
     auto* res = table.Search(42);
+
     REQUIRE(res != nullptr);
     REQUIRE(res->size() == 3);
+
+    // Ensure values appear in insertion order
     REQUIRE((*res)[0] == 100);
     REQUIRE((*res)[1] == 200);
     REQUIRE((*res)[2] == 300);
 }
 
 TEST_CASE("Multiple Inserts Different Keys", "[unchained]") {
+    // Insert several distinct keys, each with a single value.
     UnchainedHashTable<int> table;
     table.Insert(42, 100);
     table.Insert(7, 200);
     table.Insert(99, 300);
 
+    // Each key should return only its corresponding value.
     auto* res1 = table.Search(42);
     REQUIRE(res1 != nullptr);
     REQUIRE(res1->size() == 1);
@@ -1391,104 +1414,126 @@ TEST_CASE("Multiple Inserts Different Keys", "[unchained]") {
     REQUIRE(res3->size() == 1);
     REQUIRE(std::find(res3->begin(), res3->end(), 300) != res3->end());
 
+    // Searching a non-existing key must return nullptr.
     auto* res4 = table.Search(123);
     REQUIRE(res4 == nullptr);
 }
 
 TEST_CASE("String Key Insert and Search", "[unchained]") {
+    // Ensure the hash table also works with std::string keys.
     UnchainedHashTable<std::string> table;
     table.Insert("hello", 1);
     table.Insert("world", 2);
     table.Insert("hello", 3);
 
+    // "hello" has two values associated with it
     auto* res1 = table.Search("hello");
     REQUIRE(res1 != nullptr);
     REQUIRE(res1->size() == 2);
     REQUIRE(std::find(res1->begin(), res1->end(), 1) != res1->end());
     REQUIRE(std::find(res1->begin(), res1->end(), 3) != res1->end());
 
+    // "world" has exactly one stored value
     auto* res2 = table.Search("world");
     REQUIRE(res2 != nullptr);
     REQUIRE(res2->size() == 1);
     REQUIRE((*res2)[0] == 2);
 
+    // Searching for a non-existing key returns nullptr
     auto* res3 = table.Search("notfound");
     REQUIRE(res3 == nullptr);
 }
 
 TEST_CASE("Buffer and Directory Size", "[unchained]") {
+    // Initialize table with a directory of size 1024
     UnchainedHashTable<int> table(1024);
+
+    // Directory should match the provided size; buffer starts empty
     REQUIRE(table.DirectorySize() == 1024);
     REQUIRE(table.BufferSize() == 0);
 
+    // Insert two values
     table.Insert(1, 10);
     table.Insert(2, 20);
 
+    // Finalize should move buffered elements to permanent storage
     table.Finalize();
 
+    // Buffer size must reflect total number of stored entries
     REQUIRE(table.BufferSize() == 2);
 }
 
 TEST_CASE("Bloom Filter False Positive Check", "[unchained]") {
+    // Insert values that likely produce different bloom filter bit patterns
     UnchainedHashTable<int> table;
     table.Insert(42, 100);
-    table.Insert(65578, 200); // likely same prefix, different bloom bits
+    table.Insert(65578, 200); // keys may share prefix, but bloom filter differs
 
     auto* res1 = table.Search(42);
     REQUIRE(res1 != nullptr);
     REQUIRE(std::find(res1->begin(), res1->end(), 100) != res1->end());
 
-    // Search for a key that may collide on prefix but not bloom
-    auto* res2 = table.Search(131114); // unlikely bloom match
+    // Search a key that should not match bloom bits: expect null
+    auto* res2 = table.Search(131114);
     REQUIRE(res2 == nullptr);
 }
 
 TEST_CASE("Stress Large Number of Inserts", "[unchained][stress]") {
+    // Insert a large volume of unique keys to stress test the table
     UnchainedHashTable<int> table;
 
     constexpr int N = 100000;
     for (int i = 0; i < N; ++i)
         table.Insert(i, i*10);
 
-    // Check some sample keys
+    // Sample a few keys to ensure correct storage
     for (int i = 0; i < N; i += 10000) {
         auto* res = table.Search(i);
         REQUIRE(res != nullptr);
         REQUIRE(std::find(res->begin(), res->end(), i*10) != res->end());
     }
 
+    // A key outside the range should not exist
     auto* res_invalid = table.Search(N+1);
     REQUIRE(res_invalid == nullptr);
 }
 
 TEST_CASE("Multiple Duplicates Large", "[unchained][edge]") {
+    // Insert many duplicates of the same key to ensure the table
+    // correctly stores large value lists.
     UnchainedHashTable<int> table;
     for (int i = 0; i < 100; ++i)
         table.Insert(42, i);
 
     auto* res = table.Search(42);
     REQUIRE(res != nullptr);
+
+    // The result list should contain all 100 values
     REQUIRE(res->size() == 100);
 
+    // Validate each inserted value is present
     for (int i = 0; i < 100; ++i)
         REQUIRE(std::find(res->begin(), res->end(), i) != res->end());
 }
 
 #pragma endregion
 
-// Column Store (Task 2) //
+// Column Store //
 
-#pragma region Column Store (Task 2)
+#pragma region Column Store
 
 TEST_CASE("column_page_t: basic push and read", "[columnar]") {
     Contest::column_page_t page;
 
+    // A new page should start empty
     REQUIRE(page.count == 0);
     REQUIRE(page.data.size() == 0);
 
+    // Insert two integer values into the page
     page.push_back(make_int32_value(10));
     page.push_back(make_int32_value(20));
 
+    // Verify that the count updated and the values can be read correctly
     REQUIRE(page.count == 2);
     REQUIRE(get_int32(page[0]) == 10);
     REQUIRE(get_int32(page[1]) == 20);
@@ -1497,11 +1542,14 @@ TEST_CASE("column_page_t: basic push and read", "[columnar]") {
 TEST_CASE("column_t: append and get", "[columnar]") {
     Contest::column_t col;
 
+    // New column should contain zero rows
     REQUIRE(col.num_rows() == 0);
 
+    // Append two integer values to the column
     col.append(make_int32_value(7));
     col.append(make_int32_value(9));
 
+    // Check total rows and confirm stored values
     REQUIRE(col.num_rows() == 2);
     REQUIRE(get_int32(col.get(0)) == 7);
     REQUIRE(get_int32(col.get(1)) == 9);
@@ -1510,13 +1558,16 @@ TEST_CASE("column_t: append and get", "[columnar]") {
 TEST_CASE("column_t: automatic page allocation", "[columnar]") {
     Contest::column_t col;
 
+    // Insert enough elements to force the column to allocate more than one page
     size_t N = Contest::PAGE_CAPACITY + 5;
     for (size_t i = 0; i < N; i++)
         col.append(make_int32_value((int)i));
 
+    // There should now be two pages (first full, second partially used)
     REQUIRE(col.pages.size() == 2);
     REQUIRE(col.num_rows() == N);
 
+    // Check first element and the element at the boundary between pages
     REQUIRE(get_int32(col.get(0)) == 0);
     REQUIRE(get_int32(col.get(Contest::PAGE_CAPACITY)) == (int)Contest::PAGE_CAPACITY);
 }
