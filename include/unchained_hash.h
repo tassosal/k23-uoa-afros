@@ -160,6 +160,14 @@ public:
         return temp_matches.empty() ? nullptr : &temp_matches;
     }
 
+    // Non-const version (used for execute.cpp of Task 2)
+    std::vector<size_t>* Search(const KeyT& key) {
+        // Cast away const to reuse existing logic
+        return const_cast<std::vector<size_t>*>(
+            static_cast<const UnchainedHashTable*>(this)->Search(key)
+        );
+    }
+
     // Basic metadata
     size_t BufferSize() const { return buffer.size(); }
     size_t DirectorySize() const { return directory.size(); }
