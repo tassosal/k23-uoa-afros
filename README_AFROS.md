@@ -404,3 +404,12 @@ Unchained achived even greater runtime, hitting a percentage of 77% faster than 
 Part 1 runtime: Total runtime: 202103 ms
 
 Part 2 runtime: Total runtime: 46529 ms
+
+
+
+
+##### PART 3 #####
+
+Suggested changes implemented according to PART 2:
+
+ - We were using a custom made crc32, now using an already implemented Intel crc32 SSE4.2 (Indeed achieves faster runtime: Total runtime: 45904 ms, custom crc32: 46529 ms).
