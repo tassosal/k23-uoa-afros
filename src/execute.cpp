@@ -101,26 +101,71 @@ namespace Contest {
         }
     }
 
+    // // Converts a set of columnar results into a row-based Table
+    // static Table columnar_to_table(const columnar_result_t& cols, const vector<DataType>& types, const vector<ColumnarTable>& inputs) {
+    //     size_t num_cols = cols.size();
+    //     size_t num_rows = (num_cols == 0) ? 0 : cols[0].num_rows();
+
+    //     vector<vector<Data>> rows;
+    //     rows.reserve(num_rows);
+
+    //     // Construct rows from columns
+    //     for (size_t r = 0; r < num_rows; ++r) {
+    //         vector<Data> row;
+    //         row.reserve(num_cols);
+
+    //         for (size_t c = 0; c < num_cols; ++c) {
+    //             const value_t& v = cols[c].get(r);
+    //             row.push_back(materialize_value_t_to_Data(inputs, v));
+    //         }
+    //         rows.push_back(move(row));
+    //     }
+    //     return Table{move(rows), types};
+    // }
+
     // Converts a set of columnar results into a row-based Table
-    static Table columnar_to_table(const columnar_result_t& cols, const vector<DataType>& types, const vector<ColumnarTable>& inputs) {
+    static Table columnar_to_table(const columnar_result_t& cols, const vector<DataType>& types, const vector<ColumnarTable>& inputs)
+    {
         size_t num_cols = cols.size();
         size_t num_rows = (num_cols == 0) ? 0 : cols[0].num_rows();
 
-        vector<vector<Data>> rows;
-        rows.reserve(num_rows);
+        vector<vector<Data>> rows(num_rows);
+        for (size_t r = 0; r < num_rows; ++r)
+            rows[r].reserve(num_cols);
 
-        // Construct rows from columns
-        for (size_t r = 0; r < num_rows; ++r) {
-            vector<Data> row;
-            row.reserve(num_cols);
+        for (size_t c = 0; c < num_cols; ++c) {
+            const auto dt = types[c];
 
-            for (size_t c = 0; c < num_cols; ++c) {
-                const value_t& v = cols[c].get(r);
-                row.push_back(materialize_value_t_to_Data(inputs, v));
+            if (dt == DataType::INT32) {
+                for (size_t r = 0; r < num_rows; ++r) {
+                    value_t v = cols[c].get(r);
+                    if (is_null(v)) rows[r].push_back(std::monostate{});
+                    else rows[r].push_back(get_int32(v));   // ΔΕΝ κάνουμε is_int32(v)
+                }
             }
-            rows.push_back(move(row));
+            else if (dt == DataType::VARCHAR) {
+                for (size_t r = 0; r < num_rows; ++r) {
+                    value_t v = cols[c].get(r);
+                    if (is_null(v)) {
+                        rows[r].push_back(std::monostate{});
+                    } else {
+                        uint32_t table_id, col_id, byte_offset;
+                        uint64_t page_id;
+                        decode_string_ref(v, table_id, col_id, page_id, byte_offset);
+                        rows[r].push_back(
+                            read_string_from_column(inputs[table_id].columns[col_id],
+                                                    (uint32_t)page_id,
+                                                    byte_offset)
+                        );
+                    }
+                }
+            }
+            else {
+                throw runtime_error("unsupported output type");
+            }
         }
-        return Table{move(rows), types};
+
+        return Table{std::move(rows), types};
     }
 
     #pragma endregion
