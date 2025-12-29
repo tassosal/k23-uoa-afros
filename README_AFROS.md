@@ -28,7 +28,10 @@ cmake -S . -B build -DHASH_IMPLEMENTATION=UNCHAINED
 cmake --build build -- -j $(nproc) fast
 
 Run:
-time ./build/fast plans.json
+./build/fast plans.json
+
+
+
 
 
 
@@ -98,49 +101,30 @@ Base:
 1st Attempt
 Total runtime: 246680 ms
 
-real    4m59.869s
-user    4m50.496s
-sys     0m29.969s
-
 2nd Attempt
 Total runtime: 280351 ms
-
-real    5m40.458s
-user    5m23.076s
-sys     0m35.493s
 
 3rd Attempt
 Total runtime: 279020 ms
 
-real    5m42.919s
-user    5m25.601s
-sys     0m36.336s
 
- 
+
+
 Robin_hood_hash (Load factor 0.53):
 
 1st Attempt
 Total runtime: 209191 ms
 
-real    4m6.125s
-user    4m11.905s
-sys     0m25.712s
 
 Robin_hood_hash (Load factor 0.5):
 
 1st Attempt
 Total runtime: 202103 ms
 
-real    3m58.671s
-user    4m6.541s
-sys     0m24.549s
-
 2nd Attempt
 Total runtime: 202816 ms
 
-real    3m58.076s
-user    4m5.645s
-sys     0m24.385s
+
 
 
 Hopscotch_hash (Load factor 0.53):
@@ -148,25 +132,16 @@ Hopscotch_hash (Load factor 0.53):
 1st Attempt
 Total runtime: 229899 ms
 
-real    4m30.235s
-user    4m35.631s
-sys     0m24.974s
 
 Hopscotch_hash (Load factor 0.5):
 
 1st Attempt
 Total runtime: 228163 ms
 
-real    4m25.732s
-user    4m32.223s
-sys     0m21.739s
-
 2nd Attempt
 Total runtime: 227309 ms
 
-real    4m26.386s
-user    4m32.348s
-sys     0m22.160s
+
 
 
 Cuckoo_hash:
@@ -174,16 +149,11 @@ Cuckoo_hash:
 1st Attempt
 Total runtime: 210596 ms
 
-real    4m10.305s
-user    4m17.199s
-sys     0m23.860s
-
 2nd Attempt
 Total runtime: 210052 ms
 
-real    4m8.865s
-user    4m16.347s
-sys     0m23.159s
+
+
 
 
 
@@ -313,7 +283,7 @@ Thread-safe για αναγνώσεις: χρησιμοποιεί thread-local v
 Βελτιστοποιημένο για joins: αυτό το hash table χρησιμοποιείται συνήθως ως build-side σε hash join σε columnar executor.
 
 
-RUNTIMES FOR ALL TASKS AND COMPARISON OF RUNTIMES BETWEEN PART 1 & PART 2
+RUNTIMES FOR ALL TASKS AND COMPARISON OF RUNTIMES BETWEEN PART 1 & PART 2:
 
 Task 1.1
 
@@ -322,10 +292,6 @@ Runtimes (Executing the execute.cpp of 1.1 task):
 Robinhood:
 
 Total runtime: 142212 ms
-
-real    2m44.438s
-user    2m50.636s
-sys     0m24.442s
 
 Robin decreased it's runtime up to 30% comparing to the runtime of Part 1. 
 
@@ -339,9 +305,8 @@ Unchained:
 
 Total runtime: 139282 ms
 
-real    2m45.148s
-user    2m50.657s
-sys     0m24.592s
+
+
 
 Task 1.2
 
@@ -350,10 +315,6 @@ Runtimes (Executing the execute.cpp of 1.2 task):
 Robinhood:
 
 Total runtime: 138390 ms
-
-real    2m30.605s
-user    2m31.562s
-sys     0m25.084s
 
 Robin decreased it's runtime up to 34% comparing to the runtime of Part 1. 
 
@@ -367,9 +328,8 @@ Unchained:
 
 Total runtime: 139595 ms
 
-real    2m32.658s
-user    2m35.651s
-sys     0m29.415s
+
+
 
 Task 2
 
@@ -379,15 +339,14 @@ Robin:
 
 Total runtime: 50083 ms
 
-real    1m17.130s
-user    1m4.853s
-sys     0m11.515s
-
 Robin decreased it's runtime up to 75% comparing to the runtime of Part 1. 
 
 Part 1 runtime: Total runtime: 202103 ms
 
 Part 2 runtime: Total runtime: 50083 ms
+
+
+
 
 Task 3
 
@@ -395,12 +354,23 @@ Unchained:
 
 Total runtime: 46529 ms
 
-real    1m14.109s
-user    1m2.894s
-sys     0m10.371s
-
 Unchained achived even greater runtime, hitting a percentage of 77% faster than the runtime of Part 1
 
 Part 1 runtime: Total runtime: 202103 ms
 
 Part 2 runtime: Total runtime: 46529 ms
+
+
+
+
+
+
+
+
+##### PART 3 #####
+
+Suggested changes implemented according to PART 2 instructions:
+
+ - We were using a custom made crc32, now using an already implemented Intel crc32 SSE4.2. (Indeed achieves faster runtime: Total runtime: 44368 ms, custom crc32 used before: 46529 ms).
+
+ - We were checking element by element instaed of column per column in execute.cpp, so we altered it to ....... TO DO 

@@ -8,6 +8,7 @@
 #include <functional>
 #include <cstdio>
 #include <limits>
+#include <nmmintrin.h>
 
 template <typename KeyT>
 class UnchainedHashTable {
@@ -188,19 +189,25 @@ private:
         if constexpr(std::is_integral<KeyT>::value) {
             return static_cast<uint32_t>(key * 2654435761u);
 
-        // Floating point hashing: treat binary as uint64
+        // Floating point hashing: treat binary as uint64, using Fibonacci hashing
         } else if constexpr(std::is_floating_point<KeyT>::value) {
             uint64_t bits = 0;
             std::memcpy(&bits, &key, sizeof(KeyT));
             return static_cast<uint32_t>(bits * 2654435761u);
 
-        // std::hash for std::string
+        //  std::hash for std::string
         } else if constexpr(std::is_same<KeyT,std::string>::value) {
-            return static_cast<uint32_t>(std::hash<std::string>{}(key));
+            return static_cast<uint32_t>(std::hash<std::string>{}(key));    
 
-        // POD types hashed using custom CRC32
+        //  Using already implemented: Intel crc32 SSE4.2, for POD types
         } else if constexpr(std::is_pod<KeyT>::value) {
-            return crc32(reinterpret_cast<const uint8_t*>(&key), sizeof(KeyT));
+            uint32_t crc = 0xFFFFFFFF;
+            const uint8_t* data = reinterpret_cast<const uint8_t*>(&key);
+
+            for (size_t i = 0; i < sizeof(KeyT); ++i)
+                crc = _mm_crc32_u8(crc, data[i]);
+
+            return crc ^ 0xFFFFFFFF;
 
         } else {
             static_assert(sizeof(KeyT) == 0, "Unsupported KeyT type");
@@ -224,31 +231,6 @@ private:
         mask |= 1u << ((h >> 12) & 0xF);
 
         return mask;
-    }
-
-    // CRC32 hashing fallback for POD types
-    static uint32_t crc32(const uint8_t* data, size_t len) {
-        static uint32_t table[256] = {0};
-        static bool initialized = false;
-
-        // Initialize CRC table once
-        if(!initialized) {
-            for(uint32_t i = 0; i < 256; ++i) {
-                uint32_t c = i;
-                for(size_t j = 0; j < 8; ++j)
-                    c = (c & 1) ? 0xEDB88320 ^ (c >> 1) : (c >> 1);
-                table[i] = c;
-            }
-            initialized = true;
-        }
-
-        uint32_t crc = 0xFFFFFFFF;
-
-        // Compute CRC32 over the byte sequence
-        for(size_t i = 0; i < len; ++i)
-            crc = table[(crc ^ data[i]) & 0xFF] ^ (crc >> 8);
-
-        return crc ^ 0xFFFFFFFF;
     }
 
     // Precompute popcount for all 16-bit integers
