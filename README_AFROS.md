@@ -373,4 +373,11 @@ Suggested changes implemented according to PART 2 instructions:
 
  - We were using a custom made crc32, now using an already implemented Intel crc32 SSE4.2. (Indeed achieves faster runtime: Total runtime: 44368 ms, custom crc32 used before: 46529 ms).
 
- - We were checking element by element instaed of column per column in execute.cpp, so we altered it to ....... TO DO 
+ - We were checking element by element instead of column per column in execute.cpp, so we altered it to .......
+
+
+
+
+- Βελτιστοποίηση indexing runtime: Total runtime: 51216 ms
+
+- Παραλληλοποίηση runtime (Work stealing only missing): Total runtime: 32100 ms
