@@ -485,7 +485,7 @@ namespace Contest {
 
         if (build_rows == 0 || probe_rows == 0) return out;
 
-        // threads/partitions (paper summary: threads == partitions)
+        // threads/partitions (threads == partitions)
         size_t num_threads = std::thread::hardware_concurrency();
         if (num_threads == 0) num_threads = 4;
         // Use a power-of-two number of partitions to preserve the paper's hash-prefix range property
@@ -512,9 +512,7 @@ namespace Contest {
         const unsigned shift = 48;
         const uint64_t DIR_SIZE = 1ULL << (64u - shift);
 
-        // -------------------------------
         // Phase 1: Threaded collection & partitioning into slab-ish chunks
-        // -------------------------------
         std::vector<ThreadPartitionCollector> collectors;
         collectors.reserve(num_threads);
         for (size_t t = 0; t < num_threads; ++t) collectors.emplace_back(num_partitions);
@@ -543,9 +541,7 @@ namespace Contest {
             for (auto& th : ts) th.join();
         }
 
-        // -------------------------------
         // Phase 2: Exchange partitions by merging chunk lists (one thread per partition)
-        // -------------------------------
         std::vector<TupleChunk*> part_head(num_partitions, nullptr);
         std::vector<TupleChunk*> part_tail(num_partitions, nullptr);
         std::vector<size_t>      part_count(num_partitions, 0);
@@ -578,9 +574,7 @@ namespace Contest {
             for (auto& th : ts) th.join();
         }
 
-        // -------------------------------
         // Phase 2b: Directory + contiguous adjacency array build (count + prefix sum + copy)
-        // -------------------------------
         std::vector<size_t> part_base(num_partitions, 0);
         {
             size_t acc = 0;
@@ -654,7 +648,7 @@ namespace Contest {
                                 dir_count_inc(directory[static_cast<ptrdiff_t>(slot)]); // advance pointer by 1 tuple
                             }
                         }
-};
+        };
 
         {
             vector<std::thread> ts;
@@ -668,9 +662,7 @@ namespace Contest {
         directory[static_cast<ptrdiff_t>(DIR_SIZE) - 1] =
             (static_cast<uint64_t>(total_build_tuples) << 16) | (directory[static_cast<ptrdiff_t>(DIR_SIZE) - 1] & 0xFFFFu);
 
-        // -------------------------------
         // Phase 3: Threaded partitioning (probe side) by hash partition
-        // -------------------------------
         vector<vector<vector<size_t>>> locals_probe(num_threads, vector<vector<size_t>>(num_partitions));
 
         auto partition_probe_worker = [&](size_t tid) {
@@ -694,9 +686,7 @@ namespace Contest {
             for (auto& th : ts) th.join();
         }
 
-        // -------------------------------
         // Phase 4: Threaded probing, thread-local outputs
-        // -------------------------------
         vector<columnar_result_t> thread_out;
         thread_out.reserve(num_threads);
         for (size_t t = 0; t < num_threads; ++t) thread_out.emplace_back(out_cols);
@@ -756,9 +746,7 @@ namespace Contest {
             for (auto& th : ts) th.join();
         }
 
-        // -------------------------------
         // Phase 5: Single-threaded aggregation of results
-        // -------------------------------
         for (size_t t = 0; t < num_threads; ++t) {
             for (size_t oc = 0; oc < out_cols; ++oc) {
                 auto& src_col = thread_out[t][oc];
@@ -769,7 +757,6 @@ namespace Contest {
 
         return out;
     }
-
 
     #pragma endregion
 

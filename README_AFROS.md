@@ -380,4 +380,4 @@ Suggested changes implemented according to PART 2 instructions:
 
 - Βελτιστοποίηση indexing runtime: Total runtime: 51216 ms
 
-- Παραλληλοποίηση runtime (Work stealing only missing): Total runtime: 32100 ms
+- Παραλληλοποίηση runtime (Work stealing only missing): Total runtime: 31807 ms
