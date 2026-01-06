@@ -10,11 +10,14 @@
 #include "../include/value_t.h"
 #include "../include/unchained_hash.h"
 #include "../include/column_store.h"
+#include "../include/hash_helpers.h"
 #include <set>
 #include <string>
 #include <unordered_set>
 #include <algorithm>
 #include <limits>
+#include <cstdint>
+#include <vector>
 
 void sort(std::vector<std::vector<Data>>& table) {
     std::sort(table.begin(), table.end());
@@ -1570,6 +1573,194 @@ TEST_CASE("column_t: automatic page allocation", "[columnar]") {
     // Check first element and the element at the boundary between pages
     REQUIRE(get_int32(col.get(0)) == 0);
     REQUIRE(get_int32(col.get(Contest::PAGE_CAPACITY)) == (int)Contest::PAGE_CAPACITY);
+}
+
+#pragma endregion
+
+// Hash Helpers //
+
+#pragma region Hash Helpers
+
+TEST_CASE("compute_tag_mask: hash=0 yields only bit 0", "[tag]") {
+    // When the input hash is zero, all bit-mixing operations result in zero.
+    // This means all four bit selections point to index 0, so only bit 0 should be set in the final mask.
+    REQUIRE(Contest::compute_tag_mask(0) == static_cast<uint16_t>(1u << 0));
+}
+
+TEST_CASE("compute_tag_mask: never sets more than 4 bits", "[tag]") {
+    // The tag mask is built by OR-ing four bit positions.
+    // Even if all positions are different, the mask must never contains more than 4 bits set.
+    for (uint64_t h = 0; h < 5000; ++h) {
+        uint16_t m = Contest::compute_tag_mask(h * 0x9E3779B97F4A7C15ull);
+
+        // Count the number of bits set without using helper functions
+        int pc = 0;
+        uint16_t x = m;
+        while (x) {
+            pc += (x & 1u);
+            x >>= 1u;
+        }
+
+        // There must be at least one bit set and at most four
+        REQUIRE(pc >= 1);
+        REQUIRE(pc <= 4);
+    }
+}
+
+TEST_CASE("compute_tag_mask: deterministic for same input", "[tag]") {
+    // Calling compute_tag_mask multiple times with the same hash, must always return the same result.
+    uint64_t hashes[] = {
+        0ull,
+        1ull,
+        0x0123456789ABCDEFull,
+        0xFFFFFFFFFFFFFFFFull,
+        0xDEADBEEFCAFEBABEull
+    };
+
+    for (uint64_t h : hashes) {
+        REQUIRE(Contest::compute_tag_mask(h) == Contest::compute_tag_mask(h));
+    }
+}
+
+TEST_CASE("ThreadPartitionCollector: starts empty", "[partition]") {
+    // A newly constructed collector should have: no chunks allocated, no current chunks, zero counts in all partitions
+    Contest::ThreadPartitionCollector c(3);
+
+    REQUIRE(c.num_partitions == 3);
+    for (size_t p = 0; p < 3; ++p) {
+        REQUIRE(c.head[p] == nullptr);
+        REQUIRE(c.tail[p] == nullptr);
+        REQUIRE(c.cur[p]  == nullptr);
+        REQUIRE(c.counts[p] == 0);
+    }
+}
+
+TEST_CASE("ThreadPartitionCollector: push increments counts and stores tuples", "[partition]") {
+    // Pushing tuples should: increase the count for the target partition, allocate a chunk if needed, store the tuple data correctly
+    Contest::ThreadPartitionCollector c(2);
+
+    Contest::BuildTuple t0{111, 1, 10};
+    Contest::BuildTuple t1{222, 2, 20};
+    Contest::BuildTuple t2{333, 3, 30};
+
+    c.push(0, t0);
+    c.push(1, t1);
+    c.push(0, t2);
+
+    // Verify per-partition counts
+    REQUIRE(c.counts[0] == 2);
+    REQUIRE(c.counts[1] == 1);
+
+    // Verify partition 0 contents
+    REQUIRE(c.head[0] != nullptr);
+    REQUIRE(c.head[0] == c.tail[0]);
+    REQUIRE(c.head[0]->size == 2);
+    REQUIRE(c.head[0]->data[0].hash == 111);
+    REQUIRE(c.head[0]->data[0].key == 1);
+    REQUIRE(c.head[0]->data[0].rowid == 10);
+    REQUIRE(c.head[0]->data[1].hash == 333);
+    REQUIRE(c.head[0]->data[1].key == 3);
+    REQUIRE(c.head[0]->data[1].rowid == 30);
+
+    // Verify partition 1 contents
+    REQUIRE(c.head[1] != nullptr);
+    REQUIRE(c.head[1] == c.tail[1]);
+    REQUIRE(c.head[1]->size == 1);
+    REQUIRE(c.head[1]->data[0].hash == 222);
+    REQUIRE(c.head[1]->data[0].key == 2);
+    REQUIRE(c.head[1]->data[0].rowid == 20);
+}
+
+TEST_CASE("ThreadPartitionCollector: preserves insertion order within a partition", "[partition]") {
+    // Tuples pushed into the same partition must be stored in the exact order they were inserted.
+    Contest::ThreadPartitionCollector c(1);
+
+    for (size_t i = 0; i < 10; ++i) {
+        Contest::BuildTuple t{1000 + i, static_cast<int32_t>(i), 500 + i};
+        c.push(0, t);
+    }
+
+    REQUIRE(c.counts[0] == 10);
+    REQUIRE(c.head[0] != nullptr);
+    REQUIRE(c.head[0]->size == 10);
+
+    // Verify insertion order
+    for (size_t i = 0; i < 10; ++i) {
+        REQUIRE(c.head[0]->data[i].hash  == 1000 + i);
+        REQUIRE(c.head[0]->data[i].key   == static_cast<int32_t>(i));
+        REQUIRE(c.head[0]->data[i].rowid == 500 + i);
+    }
+}
+
+TEST_CASE("ThreadPartitionCollector: allocates and links a new chunk past CAP", "[partition]") {
+    // Once a chunk reaches its capacity, pushing another tuple must allocate a new chunk and link it via the 'next' pointer.
+    Contest::ThreadPartitionCollector c(1);
+
+    // Fill exactly one chunk
+    for (size_t i = 0; i < Contest::TupleChunk::CAP; ++i) {
+        Contest::BuildTuple t{i, static_cast<int32_t>(i), i};
+        c.push(0, t);
+    }
+
+    REQUIRE(c.counts[0] == Contest::TupleChunk::CAP);
+    REQUIRE(c.head[0] == c.tail[0]);
+    REQUIRE(c.head[0]->size == Contest::TupleChunk::CAP);
+    REQUIRE(c.head[0]->next == nullptr);
+
+    // Push one more tuple to force chunk allocation
+    Contest::BuildTuple extra{9999, 42, 12345};
+    c.push(0, extra);
+
+    REQUIRE(c.counts[0] == Contest::TupleChunk::CAP + 1);
+    REQUIRE(c.head[0] != c.tail[0]);
+    REQUIRE(c.head[0]->next == c.tail[0]);
+    REQUIRE(c.tail[0]->size == 1);
+    REQUIRE(c.tail[0]->data[0].hash == 9999);
+    REQUIRE(c.tail[0]->data[0].key == 42);
+    REQUIRE(c.tail[0]->data[0].rowid == 12345);
+}
+
+TEST_CASE("ThreadPartitionCollector: independent chains per partition", "[partition]") {
+    // Each partition should maintain its own independent, linked list of chunks without interfering with others.
+    Contest::ThreadPartitionCollector c(2);
+
+    // Force partition 0 to allocate multiple chunks
+    for (size_t i = 0; i < Contest::TupleChunk::CAP + 5; ++i) {
+        Contest::BuildTuple t{100 + i, static_cast<int32_t>(i), i};
+        c.push(0, t);
+    }
+
+    // Partition 1 stays within a single chunk
+    for (size_t i = 0; i < 7; ++i) {
+        Contest::BuildTuple t{200 + i, static_cast<int32_t>(i), 1000 + i};
+        c.push(1, t);
+    }
+
+    REQUIRE(c.counts[0] == Contest::TupleChunk::CAP + 5);
+    REQUIRE(c.counts[1] == 7);
+
+    REQUIRE(c.head[0]->next != nullptr); // chained chunks
+    REQUIRE(c.head[1] == c.tail[1]);     // single chunk
+    REQUIRE(c.head[1]->size == 7);
+
+    // Verify partition 1 data integrity
+    for (size_t i = 0; i < 7; ++i) {
+        REQUIRE(c.head[1]->data[i].hash == 200 + i);
+        REQUIRE(c.head[1]->data[i].rowid == 1000 + i);
+    }
+}
+
+TEST_CASE("ProbeTask and TASK_GRAIN: basic fields", "[task]") {
+    // TASK_GRAIN is a fixed compile-time constant, used for task subdivision in the probe phase.
+    REQUIRE(Contest::TASK_GRAIN == 1024);
+
+    // ProbeTask should behave like a simple POD structure
+    Contest::ProbeTask t{3, 1, 10, 20};
+    REQUIRE(t.part == 3);
+    REQUIRE(t.tid_owner == 1);
+    REQUIRE(t.begin == 10);
+    REQUIRE(t.end == 20);
+    REQUIRE(t.end >= t.begin);
 }
 
 #pragma endregion
