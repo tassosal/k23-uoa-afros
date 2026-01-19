@@ -8,6 +8,8 @@
 #include <atomic>
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>   
+#include <cerrno>    
 #include "../include/hash_config.h"
 #include "../include/value_t.h"
 #include "../include/inner_column.h"
@@ -407,6 +409,16 @@ namespace Contest {
 
         // threads/partitions (threads == partitions)
         size_t num_threads = std::thread::hardware_concurrency();
+
+        if (const char* s = std::getenv("CONTEST_THREADS"); s && *s) {      // ADDITION FOR TESTING AND GETTING RESULTS FOR THE FINAL REPORT
+            char* end = nullptr;
+            errno = 0;
+            unsigned long v = std::strtoul(s, &end, 10);
+            if (errno == 0 && end != s && *end == '\0' && v > 0) {
+                num_threads = static_cast<size_t>(v);
+            }
+        }
+
         if (num_threads == 0) num_threads = 4;
         // Use a power-of-two number of partitions to preserve the paper's hash-prefix range property
         // (required for the directory-range formulas to match the partitioning).
@@ -425,6 +437,7 @@ namespace Contest {
         // partition based on the top log2(P) bits of the hash (paper)
         auto part_of_hash = [&](uint64_t h) -> size_t {
             const unsigned pbits = static_cast<unsigned>(__builtin_ctzll(num_partitions));
+            if (pbits == 0) return 0;              // IMPORTANT for num_partitions=1
             return static_cast<size_t>(h >> (64u - pbits));
         };
 

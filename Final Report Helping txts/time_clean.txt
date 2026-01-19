@@ -1,0 +1,1 @@
+wall=60.11 sec  user=118.64 sec  sys=19.33 sec  cpu=229%  rss_max=4278488 KB

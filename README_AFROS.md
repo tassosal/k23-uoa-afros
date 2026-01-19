@@ -369,17 +369,67 @@ Part 2 runtime: Total runtime: 46529 ms
 
 ##### PART 3 #####
 
-Suggested changes implemented according to PART 2 instructions:
+Κατανομή ομάδας:
 
- - We were using a custom made crc32, now using an already implemented Intel crc32 SSE4.2. (Indeed achieves faster runtime: Total runtime: 44368 ms, custom crc32 used before: 46529 ms).
-
- - We were checking element by element instead of column per column in execute.cpp, so we altered it to .......
+Ως ομάδα τριών ατόμων μοιράσαμε την εργασία, ο καθένας μας ασχολήθηκε εις βάθος με μία υλοποίηση κυρίως αλλά συζητήσαμε, κατανοήσαμε και βοηθησαμε όλοι από στην υλοποίηση των υπολοίπων. Συγκεκριμένα, όλοι μάζι υλοποιήσαμε το αρχικό ερώτημα Βελτιστοποίηση indexing, ο Αναστάσιος Αλεβιζάκης (1115202200003) ασχολήθηκε ειδικότερα με την Παραλληλοποίηση κατασκευής hash table και την Συλλογή tuples, η Ευθυμία Γαυγιωτάκη (1115202200027) ασχολήθηκε ειδικότερα με Μέτρηση tuples και ο Κυριάκος-Πέτρος Αρμουτέλλης ασχολήθηκε ειδικότερα με την Αντιγραφή των tuples και το work stealing. Η τελική αναφορά δουλεύτηκε από κοινού.
 
 
+Σύμφωνα με τις προτάσεις διόρθωσης για το PART 2, υλοποιήθηκαν οι ακόλουθες βελτιώσεις:
 
+ - Αρχικά χρησιμοποιούταν ένας custom αλγόριθμος crc32 για τον υπολογισμό του hash. Η υλοποίηση αυτή αντικαταστάθηκε από την ενσωματωμένη υλοποίηση CRC32 της Intel, η οποία αξιοποιεί τις οδηγίες SSE4.2. Η αλλαγή αυτή οδήγησε σε μείωση του συνολικού χρόνου εκτέλεσης από 46.529 ms σε 44.368 ms. (Χρόνοι αναφοράς αφορούν το Part 2, σε όλο το PART 3 χρησιμοποιούμε την CRC32 της Intel).
+
+ - Στην column_store.h, η παλιά συμπεριφορά διατηρείται για στήλες με NULLs, VARCHAR και για τα αποτελέσματα joins, ενώ για απλές INT32 στήλες χωρίς NULLs επιτυγχάνεται zero-copy πρόσβαση και καλύτερη απόδοση.
+
+
+Λίγα λόγια για την υλοποίηση μας:
+
+  Η execute.cpp πλέον:
+
+    Υλοποιεί έναν columnar εκτελεστή query plans με βασικό τελεστή ένα πλήρως παραλληλοποιημένο partitioned hash join. Κατά το scan κάνει “view-based” ανάγνωση για INT32 στήλες χωρίς NULLs (χωρίς αντιγραφές) και materialization μόνο όταν υπάρχουν NULLs ή VARCHAR/long strings, χρησιμοποιώντας value_t/string refs. Στο join: κάνει parallel συλλογή tuples σε partitions, συγχώνευση partitions, κατασκευή συμπαγούς tuple storage και packed directory (με tag/bloom masks) μέσω count + prefix sum + copy, και στη συνέχεια parallel probing με dynamic scheduling/work stealing (atomic task counter) και thread-local buffers, πριν από single-threaded aggregation των αποτελεσμάτων. Ο αριθμός threads μπορεί να οριστεί από τη μεταβλητή περιβάλλοντος CONTEST_THREADS, κάτι το οποίο χρησιμοποιήθηκε για την ολοκλήρωση της τελικής αναφοράς.  
+
+
+  Προστέθηκε στα include το αρχείο hash_helpers:
+  
+    Ορίζει το compute_tag_mask(): φτιάχνει ένα 16-bit “tag/bloom mask” από το hash, ώστε στο probing να γίνεται γρήγορο φιλτράρισμα (να αποφεύγεις άσκοπες συγκρίσεις/προσπελάσεις αν ένα directory slot σίγουρα δεν μπορεί να περιέχει το key).
+
+    Ορίζει τις δομές για το build phase:
+    BuildTuple: (hash, key, rowid) για κάθε tuple της build πλευράς.
+    TupleChunk: “μπλοκ” σταθερού μεγέθους (1024 tuples) σε συνδεδεμένη λίστα.
+    ThreadPartitionCollector: per-thread συλλέκτης partitions που αποθηκεύει build tuples σε chunks ανά partition, με block allocator (μειώνει allocations/contension και κάνει τη συλλογή γρήγορη).
+
+    Ορίζει τις δομές για το work stealing / dynamic scheduling στο probe phase:
+    TASK_GRAIN: πόσα probe row-ids έχει κάθε task (granularity).
+    ProbeTask: περιγράφει ένα κομμάτι δουλειάς probing (partition + ποιο thread “το είχε” + range indices).
+
+    Με λίγα λόγια, δίνει τα data structures και τα helpers για efficient partitioned build (με chunk/block allocation) και parallel probing (με tasks/work-stealing) στο hash join.
+
+
+  Η column_store.h:
+
+    Παρέχει πλέον υποστήριξη view mode για INT32 στήλες χωρίς NULL τιμές, ώστε να αποφεύγεται η αντιγραφή των δεδομένων από τις εισόδους. Αντί να δημιουργούνται νέες σελίδες value_t, το column_t μπορεί πλέον να κρατά pointers απευθείας στις raw σελίδες των input columns και να διαβάζει τις τιμές.
+
+    Συγκεκριμένα, προστέθηκαν πεδία για view mode (flags και πίνακες με pointers και prefix indices), καθώς και η μέθοδος set_view_int32_no_nulls, η οποία ενεργοποιεί τη λειτουργία αυτή και απενεργοποιεί το owned storage. Εισήχθη επίσης η μέθοδος get_val, η οποία επιστρέφει τιμές τόσο από owned pages όσο και από raw pages όταν το column βρίσκεται σε view mode.
+
+    Το get() πλέον δεν επιτρέπεται σε view mode (καθώς δεν υπάρχει αποθηκευμένο value_t&), ενώ το append() απενεργοποιεί αυτόματα το view mode και επιστρέφει στο κανονικό owned storage όταν χρειαστεί να προστεθούν νέες τιμές. Έτσι, η παλιά συμπεριφορά διατηρείται για στήλες με NULLs, VARCHAR και για τα αποτελέσματα joins, ενώ για απλές INT32 στήλες χωρίς NULLs επιτυγχάνεται zero-copy πρόσβαση και καλύτερη απόδοση.
+
+
+Ενδεικτικοί χρόνοι εκτέλεσης, κατά την υλοποίηση κομματιών του PART 3 της εργασίας:
 
 - Βελτιστοποίηση indexing runtime: Total runtime: 51216 ms
 
 - Παραλληλοποίηση runtime (Work stealing only missing): Total runtime: 31807 ms
 
-- Παραλληλοποίηση runtime fully implemented: Total runtime: 28690 ms,  real    0m55.833s, user    1m56.810s, sys     0m16.562s
+- Παραλληλοποίηση runtime fully implemented (Work stealing implemented): Total runtime: 28690 ms,  real    0m55.833s, user    1m56.810s, sys     0m16.562s
+
+
+Τελικά runtimes ανά hash implementation:
+
+- HOPSCOTCH RUNTIME: Total runtime: 30925 ms
+
+- ROBINHOOD RUNTIME: Total runtime: 30575 ms
+
+- CUCKOO RUNTIME: Total runtime: 32127 ms
+
+- UNCHAINED RUNTIME: Total runtime: 28561 ms
+
+
