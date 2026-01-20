@@ -39,7 +39,7 @@ namespace Contest {
         const uint8_t* page = reinterpret_cast<const uint8_t*>(column.pages[page_idx]);
         uint16_t tag = *reinterpret_cast<const uint16_t*>(page);
 
-        // CASE 1: Long string head page
+        // Long string head page
         if (tag == 0xFFFF){
             string out;
             uint32_t p = page_idx;
@@ -60,12 +60,12 @@ namespace Contest {
             return out;
         }
 
-        // CASE 2: Continuation page should not be directly referenced
+        // Continuation page should not be directly referenced
         if (tag == 0xFFFE){
             throw runtime_error("string_ref references continuation page");
         }
 
-        // CASE 3: Normal VARCHAR page
+        // Normal VARCHAR page
         uint16_t num_rows = tag;
         uint16_t num_non_null = *reinterpret_cast<const uint16_t*>(page + 2);
         const uint16_t* offsets = reinterpret_cast<const uint16_t*>(page + 4);
@@ -244,7 +244,6 @@ namespace Contest {
                 }
 
                 if (!has_any_null) {
-                    // IMPORTANT: requires your modified column_t to support view mode
                     results[out_col].set_view_int32_no_nulls(std::move(view_pages),
                                                             std::move(view_page_row_base),
                                                             acc /* total rows */);
@@ -373,7 +372,7 @@ namespace Contest {
 
     #pragma region Hash_join_columnar
 
-    // Implements a partitioned, parallel hash join with paper-style build: per-thread slab-ish allocator (thread -> partition -> tuple)
+    // Implements a partitioned, parallel hash join: per-thread slab-ish allocator (thread -> partition -> tuple)
     // exchange partitions by merging chunk lists
     // build directory + contiguous adjacency array via count + prefix sum + copy
     // parallel probe
@@ -420,8 +419,7 @@ namespace Contest {
         }
 
         if (num_threads == 0) num_threads = 4;
-        // Use a power-of-two number of partitions to preserve the paper's hash-prefix range property
-        // (required for the directory-range formulas to match the partitioning).
+        // Use a power-of-two number of partitions to preserve the hash-prefix range property
         size_t num_partitions = 1;
         while ((num_partitions << 1) <= num_threads) num_partitions <<= 1;
         num_threads = num_partitions;
@@ -434,7 +432,7 @@ namespace Contest {
             return x ^ (x >> 31);
         };
 
-        // partition based on the top log2(P) bits of the hash (paper)
+        // partition based on the top log2(P) bits of the hash
         auto part_of_hash = [&](uint64_t h) -> size_t {
             const unsigned pbits = static_cast<unsigned>(__builtin_ctzll(num_partitions));
             if (pbits == 0) return 0;              // IMPORTANT for num_partitions=1
@@ -445,7 +443,7 @@ namespace Contest {
         const unsigned shift = 48;
         const uint64_t DIR_SIZE = 1ULL << (64u - shift);
 
-        // Phase 1: Threaded collection & partitioning into slab-ish chunks
+        // Threaded collection & partitioning into slab-ish chunks
         std::vector<ThreadPartitionCollector> collectors;
         collectors.reserve(num_threads);
         for (size_t t = 0; t < num_threads; ++t) collectors.emplace_back(num_partitions);
@@ -474,7 +472,7 @@ namespace Contest {
             for (auto& th : ts) th.join();
         }
 
-        // Phase 2: Exchange partitions by merging chunk lists (one thread per partition)
+        // Exchange partitions by merging chunk lists (one thread per partition)
         std::vector<TupleChunk*> part_head(num_partitions, nullptr);
         std::vector<TupleChunk*> part_tail(num_partitions, nullptr);
         std::vector<size_t>      part_count(num_partitions, 0);
@@ -507,7 +505,7 @@ namespace Contest {
             for (auto& th : ts) th.join();
         }
 
-        // Phase 2b: Directory + contiguous adjacency array build (count + prefix sum + copy)
+        // Directory + contiguous adjacency array build (count + prefix sum + copy)
         std::vector<size_t> part_base(num_partitions, 0);
         {
             size_t acc = 0;
@@ -524,7 +522,7 @@ namespace Contest {
         // directory[slot] stores:
         //   high bits (>>16): cursor (counting phase) OR pointer/index (post-process + copy phase)
         //   low 16 bits: tag/bloom
-        // Also implement the directory[-1] trick by shifting the pointer by one entry.
+        // The directory[-1] trick implemented by shifting the pointer by one entry.
         std::vector<uint64_t> dirPacked(DIR_SIZE + 1, 0);
         uint64_t* directory = dirPacked.data() + 1; // directory[-1] is dirPacked[0]
         directory[-1] = 0; // points to start of tupleStorage
@@ -544,25 +542,23 @@ namespace Contest {
         };
 
         auto post_process_build_partition = [&](size_t p) {
-            // directory-entry range owned by this partition (paper)
+            // directory-entry range owned by this partition
             const uint64_t k = 64u - shift;
             const uint64_t start = (static_cast<uint64_t>(p) << k) / num_partitions;
             const uint64_t end   = (static_cast<uint64_t>(p + 1) << k) / num_partitions;
 
-            // 1) Count tuples per directory entry (Figure 2, lines 4-8)
+            // 1) Count tuples per directory entry 
             for (TupleChunk* c = part_head[p]; c; c = c->next) {
                 for (size_t i = 0; i < c->size; ++i) {
                     uint64_t slot = c->data[i].hash >> shift;
                     if (slot >= start && slot < end) {
-                        // directory[slot] += sizeof(T)<<16   (we use "1 tuple" as unit)
                         dir_count_inc(directory[static_cast<ptrdiff_t>(slot)]);
-                        // directory[slot] |= computeTag(hash)
                         directory[static_cast<ptrdiff_t>(slot)] |= static_cast<uint64_t>(compute_tag_mask(c->data[i].hash));
                     }
                 }
             }
 
-            // 2) Exclusive prefix sum and set pointers (Figure 2, lines 10-18)
+            // 2) Exclusive prefix sum and set pointers
             // prevCount is total tuple count of previous partitions -> part_base[p]
             uint64_t cur = static_cast<uint64_t>(part_base[p]);
             for (uint64_t i = start; i < end; ++i) {
@@ -571,7 +567,7 @@ namespace Contest {
                 cur += val;
             }
 
-            // 3) Copy tuples to final storage (Figure 2, lines 19-24)
+            // 3) Copy tuples to final storage
             for (TupleChunk* c = part_head[p]; c; c = c->next) {
                 for (size_t i = 0; i < c->size; ++i) {
                     const BuildTuple& t = c->data[i];
@@ -592,12 +588,12 @@ namespace Contest {
             for (auto& th : ts) th.join();
         }
 
-        // Safety: ensure the final directory entry ends at total_build_tuples
-        // (should hold if start/end ranges cover all slots).
+        // Ensure the final directory entry ends at total_build_tuples
+        // Should hold if start/end ranges cover all slots.
         directory[static_cast<ptrdiff_t>(DIR_SIZE) - 1] =
             (static_cast<uint64_t>(total_build_tuples) << 16) | (directory[static_cast<ptrdiff_t>(DIR_SIZE) - 1] & 0xFFFFu);
 
-        // Phase 3: Threaded partitioning (probe side) by hash partition
+        // Threaded partitioning (probe side) by hash partition
         vector<vector<vector<size_t>>> locals_probe(num_threads, vector<vector<size_t>>(num_partitions));
 
         auto partition_probe_worker = [&](size_t tid) {
@@ -621,7 +617,7 @@ namespace Contest {
             for (auto& th : ts) th.join();
         }
 
-        // Phase 4: Threaded probing with WORK STEALING (dynamic scheduling)
+        // Threaded probing with WORK STEALING (dynamic scheduling)
         std::vector<ProbeTask> tasks;
         tasks.reserve(probe_rows / TASK_GRAIN + 1);
 
@@ -663,12 +659,11 @@ namespace Contest {
 
                     if (slot >= DIR_SIZE) continue;
 
-                    // Bloom/tag check (paper): quickly skip slots that cannot contain this key
+                    // Bloom/tag check: quickly skip slots that cannot contain this key
                     const uint16_t tagMask = compute_tag_mask(h);
                     const uint16_t slotTag = dir_get_tag(directory[static_cast<ptrdiff_t>(slot)]);
                     if ((slotTag & tagMask) != tagMask) continue;
 
-                    // Figure-2 directory[-1] trick: begin = directory[slot-1]>>16, end = directory[slot]>>16
                     uint64_t end_off   = dir_get_val(directory[static_cast<ptrdiff_t>(slot)]);
                     uint64_t begin_off = dir_get_val(directory[static_cast<ptrdiff_t>(slot) - 1]);
 
@@ -706,7 +701,7 @@ namespace Contest {
             for (auto& th : ts) th.join();
         }
 
-        // Phase 5: Single-threaded aggregation of results
+        // Single-threaded aggregation of results
         for (size_t t = 0; t < num_threads; ++t) {
             for (size_t oc = 0; oc < out_cols; ++oc) {
                 auto& src_col = thread_out[t][oc];
@@ -767,7 +762,7 @@ namespace Contest {
                     | views::transform([](const auto& v) { return get<1>(v); })
                     | ranges::to<vector<DataType>>();
 
-        // Convert columnar β†’ row-based β†’ columnar
+        // Convert columnar -> row-based -> columnar
         Table table = columnar_to_table(root_cols, ret_types, plan.inputs);
         return table.to_columnar();
     }

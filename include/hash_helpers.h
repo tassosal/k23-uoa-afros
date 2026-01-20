@@ -7,7 +7,7 @@
 
 namespace Contest {
 
-    // Tag/Bloom helper as in the paper's directory "tag" field
+    // Tag/Bloom helper
     static inline uint16_t compute_tag_mask(uint64_t hash) {
         // Mix bits so the tag is not correlated with directory slot bits
         uint64_t x = hash ^ (hash >> 33) ^ (hash >> 17) ^ (hash >> 9);
@@ -75,11 +75,11 @@ namespace Contest {
         }
     };
 
-    // Phase 4: Used only inside hash_join_columnar_store()
+    // Used only inside hash_join_columnar_store()
 
     static constexpr size_t TASK_GRAIN = 1024;
 
-    // Task representation: a chunk of (owner tid, partition p) probe row-ids
+    // A chunk of (owner tid, partition p) probe row-ids
     struct ProbeTask {
         size_t part;
         size_t tid_owner;
