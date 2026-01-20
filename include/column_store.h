@@ -37,7 +37,7 @@ namespace Contest {
         std::vector<std::unique_ptr<column_page_t>> pages;
         size_t rows = 0; // Total number of rows in the column
 
-        // --- View mode for INT32 without NULLs ---
+        // View mode for INT32 without NULLs
         bool view_int32_no_nulls = false;
 
         // pointers to raw page memory (PAGE_SIZE bytes each) from input column.pages[*]->data
