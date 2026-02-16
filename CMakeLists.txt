@@ -105,6 +105,7 @@ add_executable(run ${SIGMODPC_SRC} tests/read_sql.cpp)
 add_executable(build_database tests/build_database.cpp)
 add_executable(unit_tests ${SIGMODPC_SRC} tests/unit_tests.cpp)
 
+
 target_include_directories(run PRIVATE include)
 target_link_libraries(run PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb)
 target_compile_definitions(run PRIVATE TEAMOPT_USE_DUCKDB)
@@ -114,6 +115,11 @@ target_link_libraries(build_database PRIVATE fmt duckdb)
 
 target_include_directories(unit_tests PRIVATE include)
 target_link_libraries(unit_tests PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
+
+
+
+
+
 
 # ---------------------------
 # Hash implementation for unit_tests
@@ -140,6 +146,7 @@ endif()
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "Windows")
     add_executable(build_cache ${SIGMODPC_SRC} tests/read_sql.cpp)
     add_executable(fast ${SIGMODPC_SRC} tests/read_sql.cpp)
+    add_executable(leaderboard ${SIGMODPC_SRC} tests/read_sql.cpp)
 
     # Choose hash implementation for fast
     if(NOT DEFINED HASH_IMPLEMENTATION)
@@ -158,9 +165,25 @@ if(NOT CMAKE_SYSTEM_NAME STREQUAL "Windows")
         message(FATAL_ERROR "Unknown HASH_IMPLEMENTATION: ${HASH_IMPLEMENTATION}")
     endif()
 
+
+
+    if(HASH_IMPLEMENTATION STREQUAL "ROBIN")
+        target_compile_definitions(leaderboard PRIVATE HASH_ROBIN)
+    elseif(HASH_IMPLEMENTATION STREQUAL "HOPSCOTCH")
+        target_compile_definitions(leaderboard PRIVATE HASH_HOPSCOTCH)
+    elseif(HASH_IMPLEMENTATION STREQUAL "CUCKOO")
+        target_compile_definitions(leaderboard PRIVATE HASH_CUCKOO)
+    elseif(HASH_IMPLEMENTATION STREQUAL "UNCHAINED")
+        target_compile_definitions(leaderboard PRIVATE HASH_UNCHAINED)
+    else()
+        message(FATAL_ERROR "Unknown HASH_IMPLEMENTATION: ${HASH_IMPLEMENTATION}")
+    endif()
     # Common includes and libraries for fast
     target_include_directories(fast PRIVATE include)
     target_link_libraries(fast PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser)
+
+    target_include_directories(leaderboard PRIVATE include)
+    target_link_libraries(leaderboard PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser)
 
     # build_cache settings
     target_link_libraries(build_cache PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb)
