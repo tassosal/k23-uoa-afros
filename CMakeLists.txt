@@ -144,58 +144,50 @@ endif()
 # Linux-specific targets
 # ---------------------------
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "Windows")
-    add_executable(build_cache ${SIGMODPC_SRC} tests/read_sql.cpp)
-    add_executable(fast ${SIGMODPC_SRC} tests/read_sql.cpp)
-    add_executable(leaderboard ${SIGMODPC_SRC} tests/read_sql.cpp)
 
-    # Choose hash implementation for fast
+  # Helper to apply the selected hash to a target
+  function(configure_hash_target tgt)
     if(NOT DEFINED HASH_IMPLEMENTATION)
-        set(HASH_IMPLEMENTATION ROBIN)
+      set(HASH_IMPLEMENTATION ROBIN)
     endif()
 
     if(HASH_IMPLEMENTATION STREQUAL "ROBIN")
-        target_compile_definitions(fast PRIVATE HASH_ROBIN)
+      target_compile_definitions(${tgt} PRIVATE HASH_ROBIN)
     elseif(HASH_IMPLEMENTATION STREQUAL "HOPSCOTCH")
-        target_compile_definitions(fast PRIVATE HASH_HOPSCOTCH)
+      target_compile_definitions(${tgt} PRIVATE HASH_HOPSCOTCH)
     elseif(HASH_IMPLEMENTATION STREQUAL "CUCKOO")
-        target_compile_definitions(fast PRIVATE HASH_CUCKOO)
+      target_compile_definitions(${tgt} PRIVATE HASH_CUCKOO)
     elseif(HASH_IMPLEMENTATION STREQUAL "UNCHAINED")
-        target_compile_definitions(fast PRIVATE HASH_UNCHAINED)
+      target_compile_definitions(${tgt} PRIVATE HASH_UNCHAINED)
     else()
-        message(FATAL_ERROR "Unknown HASH_IMPLEMENTATION: ${HASH_IMPLEMENTATION}")
+      message(FATAL_ERROR "Unknown HASH_IMPLEMENTATION: ${HASH_IMPLEMENTATION}")
     endif()
+  endfunction()
 
+  add_executable(build_cache ${SIGMODPC_SRC} tests/read_sql.cpp)
+  add_executable(fast       ${SIGMODPC_SRC} tests/read_sql.cpp)
+  add_executable(leaderboard ${SIGMODPC_SRC} tests/read_sql.cpp)
 
+  # Make fast and leaderboard identical
+  configure_hash_target(fast)
+  configure_hash_target(leaderboard)
 
-    if(HASH_IMPLEMENTATION STREQUAL "ROBIN")
-        target_compile_definitions(leaderboard PRIVATE HASH_ROBIN)
-    elseif(HASH_IMPLEMENTATION STREQUAL "HOPSCOTCH")
-        target_compile_definitions(leaderboard PRIVATE HASH_HOPSCOTCH)
-    elseif(HASH_IMPLEMENTATION STREQUAL "CUCKOO")
-        target_compile_definitions(leaderboard PRIVATE HASH_CUCKOO)
-    elseif(HASH_IMPLEMENTATION STREQUAL "UNCHAINED")
-        target_compile_definitions(leaderboard PRIVATE HASH_UNCHAINED)
-    else()
-        message(FATAL_ERROR "Unknown HASH_IMPLEMENTATION: ${HASH_IMPLEMENTATION}")
-    endif()
-    # Common includes and libraries for fast
-    target_include_directories(fast PRIVATE include)
-    target_link_libraries(fast PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser)
+  target_include_directories(fast PRIVATE include)
+  target_link_libraries(fast PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser)
 
-    target_include_directories(leaderboard PRIVATE include)
-    target_link_libraries(leaderboard PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser)
+  target_include_directories(leaderboard PRIVATE include)
+  target_link_libraries(leaderboard PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser)
 
-    # build_cache settings
-    target_link_libraries(build_cache PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb)
-    target_compile_definitions(build_cache PRIVATE TEAMOPT_USE_DUCKDB TEAMOPT_BUILD_CACHE)
-    target_include_directories(build_cache PRIVATE include)
+  # build_cache settings (unchanged)
+  target_link_libraries(build_cache PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb)
+  target_compile_definitions(build_cache PRIVATE TEAMOPT_USE_DUCKDB TEAMOPT_BUILD_CACHE)
+  target_include_directories(build_cache PRIVATE include)
 
-    # Alias the "run" target to the memory-safe "fast" executable
-    add_custom_target(run_safe ALL
-        COMMAND ./fast
-        DEPENDS fast
-        COMMENT "Running queries with memory-safe fast executable"
-    )
+  add_custom_target(run_safe ALL
+    COMMAND ./fast
+    DEPENDS fast
+    COMMENT "Running queries with memory-safe fast executable"
+  )
 endif()
 
 # ---------------------------

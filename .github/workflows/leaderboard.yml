@@ -17,11 +17,11 @@ jobs:
 
       - name: Configure CMake
         run: |
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -Wno-dev
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DHASH_IMPLEMENTATION=UNCHAINED -Wno-dev
 
       - name: Build project
         run: |
-          cmake --build build -- -j$(nproc) leaderboard
+           cmake --build build --target leaderboard -- -j$(nproc)
           
       - name: Run for leaderboard
         run: |
